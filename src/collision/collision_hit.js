@@ -15,6 +15,6 @@ export class CollisionHit {
     }
 
     hasDirection() {
-    return this.left || this.right || this.top || this.bottom;
+        return this.left || this.right || this.top || this.bottom;
   }
 }

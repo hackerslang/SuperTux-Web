@@ -1,6 +1,7 @@
 ﻿import { CollisionGroup } from "../collision/collision_group.js"; 
 import { CollisionObject } from "../collision/collision_object.js";
 import { Rect } from '../math/rect.js';
+import { GAME_GRAVITY } from '../game.js';
 
 export class MovingSprite extends Phaser.GameObjects.Sprite  {
     constructor(config, collisionGroup) {
@@ -32,6 +33,10 @@ export class MovingSprite extends Phaser.GameObjects.Sprite  {
 
     isValid() {
         return !this.isScheduledForRemoval;
+    }
+
+    getVelocity() {
+        return this.body.velocity;
     }
 
     getVelocityX() {
@@ -68,11 +73,23 @@ export class MovingSprite extends Phaser.GameObjects.Sprite  {
     }
 
     saveGravityY() {
-        const gravity = this.body && this.body.gravity ? this.body.gravity : { x: 0, y: 0 };
+        const gravity = this.getGravity();
 
         if (gravity.y !== 0) {
             this.savedGravityY = gravity.y;
         }
+    }
+
+    getGravity() {
+        return this.body && this.body.gravity ? { x: 0, y: GAME_GRAVITY * this.getGravityModifier() } : { x: 0, y: 0 };
+    }
+
+    setGravityModifier(modifier) {
+        this.gravityModifier = modifier;
+    }
+
+    getGravityModifier() {
+        return this.gravityModifier !== undefined ? this.gravityModifier : 1;
     }
 
     restoreGravityY() {
@@ -87,6 +104,12 @@ export class MovingSprite extends Phaser.GameObjects.Sprite  {
 
     setGroup(group) {
         this.collisionGroup = group;
+    }
+
+    getCurrentAnimationKey() {
+        var currentAnimationKey = this.anims.currentAnim ? this.anims.currentAnim.key : "";
+
+        return currentAnimationKey;
     }
 
     equals(other) {

@@ -219,7 +219,7 @@ export class SectorScene extends Phaser.Scene {
     }
 
     addLeanPlayer() {
-        this.leanPlayer = new LeanTux({ x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 + 200, key: "tux-strtlvl", scene: this }).setDepth(100003);
+        this.leanPlayer = new LeanTux({ x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 + 200, key: "tux", scene: this }).setDepth(100003);
     }
 
     createLevelScreen() {
@@ -331,14 +331,13 @@ export class SectorScene extends Phaser.Scene {
     }
 
     loadTexturesLeanTux() {
-        var keys = ["tux-lean-startlvlscreen"];
-        for (const key of keys) {
-            this.imageLoader.loadImagesFromData(key, this);
+        if (!this.textures.exists('tux')) {
+            this.atlasLoader.loadAtlasFromData('tux');
         }
     }
 
     loadAnimationsLeanTux() {
-        var keys = ["tux-lean-startlvlscreen"];
+        var keys = [/*"tux-lean-startlvlscreen"*/];
         for (const key of keys) {
             this.animationLoader.loadAnimationsFromData(key, this);
         }
@@ -352,14 +351,13 @@ export class SectorScene extends Phaser.Scene {
         this.createHasEnded = false;
 
         this.imageLoader = new ImageLoader({ scene: this });
-        this.atlasLoader = new AtlasLoader({ scene: this });
+        this.atlasLoader = new AtlasLoader({scene:  this });
         this.animationLoader = new AnimationLoader({ scene: this });
         this.audioLoader = new AudioLoader({ scene: this });
 
+        this.loadTexturesLeanTux();
+
         if (this.isFirstPlay) {
-            // Create the level screen UI (title, authors, progress bar). It is safe if createLevelScreen
-            // also tries to queue the tux assets again because Phaser will ignore duplicate keys.
-            this.loadTexturesLeanTux();
             this.createLevelScreen();
 
             this.physics.pause();
@@ -689,12 +687,6 @@ export class SectorScene extends Phaser.Scene {
                         tilesetObject.spacing ?? 2,
                         tilesetObject.firstgid
                     );
-
-                    console.log('LAVA UV CHECK:', {
-                        margin: tileset.tileMargin,
-                        spacing: tileset.tileSpacing,
-                        uv0: tileset.texCoordinates[0]
-                    });
 
                     if (tileset) {
                         addedTilesets.push(tileset);
@@ -1514,9 +1506,15 @@ export class SectorScene extends Phaser.Scene {
         this.cameras.main.roundPixels = true;
     }
 
+    loadAtlas() {
+        var keys = ["tux"];
+
+        this.loadAtlassesForKeys(keys);
+    }
+
     loadImages() {
         var keys =
-            ["arrow", "invisible-wall", "UI", "debug-camera", "tux", "backgrounds", "coin", "hell-coin", "powerup",
+            ["arrow", "invisible-wall", "UI", "debug-camera", "backgrounds", "coin", "hell-coin", "powerup",
                 "sparkle", "smoke",
 
                 "bullets", "blocks", "blocks2", "industrial", "snow", "lava", "home-exit", "acid-rain", "spike",
@@ -1530,6 +1528,12 @@ export class SectorScene extends Phaser.Scene {
 
         this.loadImagesForKeys(keys);
         //this.loadBulletTexturesFallback();
+    }
+
+    loadAtlassesForKeys(keys) {
+        for (var key of keys) {
+            this.atlasLoader.loadAtlasFromData(key);
+        }
     }
 
     loadBulletTexturesFallback() {
@@ -1616,7 +1620,7 @@ export class SectorScene extends Phaser.Scene {
 
     makeAnimations() {
         var animationKeys = [
-            "mr-bomb", "sparkle", "smoke", "tux", "ghoul", "lava", "brick", "bullets",
+            "mr-bomb", "sparkle", "smoke", "ghoul", "lava", "brick", "bullets",
             "bouncing-snowball", "flying-snowball", "snowball", "mr-iceblock", "spiky", "freeze","melting",
             "fish", "lava-fish", "antarctic-water", "star-moving", "plus-flickering", "fire-flower", "coin", "hell-coin"
         ];

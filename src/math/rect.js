@@ -43,8 +43,17 @@
         return this.bottom !== undefined ? this.bottom : this.top + this.height;
     }
 
+    setRight(value) {
+        this.height += value - this.getRight();
+    }
+
     setBottom(value) {
         this.height += value - this.getBottom();
+    }
+
+    setSize(width, height) {
+        this.width = width;
+        this.height = height;
     }
 
     p1() {

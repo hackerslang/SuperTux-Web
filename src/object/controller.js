@@ -113,6 +113,10 @@ export class KeyController {
         this.generateKeysForScene();
     }
 
+    isTouchscreen() {
+        return false;
+    }
+
     getKeys() {
         return this.keyBinder.getKeyBindings().map(k => k.caption);
     }

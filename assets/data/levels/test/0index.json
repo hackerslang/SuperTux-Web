@@ -2,5 +2,5 @@
   "key": "test",
   "title": "Antarctica, The Test",
   "slopes": [ "snow" ],
-  "sectors": [ "test1" ]
+  "sectors": [ "slope-test", "test1" ]
 }

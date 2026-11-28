@@ -5,7 +5,6 @@ import { PauseScene } from './scenes/pausescene.js';
 import { GameMenuScene } from './scenes/gamemenuscene.js';
 import { GameSlotMenuScene } from './scenes/gameslotmenuscene.js';
 import { SettingsMenuScene } from './scenes/settingsmenu.js';
-import { LevelStartScene } from './scenes/levelstartscene.js';
 import { BootScene } from './scenes/bootscene.js';
 const LineProgressPlugin = window.LineProgressPlugin || window.rexlineprogressplugin || window.rexPlugins?.LineProgressPlugin;
 

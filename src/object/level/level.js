@@ -60,7 +60,7 @@ export class Level {
         var bottom = creature.body.bottom;
         var left = creature.body.left;
         var right = creature.body.right;
-
+        
         var x = Math.floor(creature.x / 32);
         var y = Math.floor(creature.y / 32);
 

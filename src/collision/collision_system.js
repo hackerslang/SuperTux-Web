@@ -690,7 +690,7 @@ export class CollisionSystem {
 
                     if (!(tile.attributes & tiletype))
                         continue;
-                    if (tile.isUnisolid() && ignoreUnisolid)
+                    if (tile.isUniSolid() && ignoreUnisolid)
                         continue;;
                     if (tile.isSlope()) {
                         var triangle = {};
@@ -704,19 +704,20 @@ export class CollisionSystem {
                 }
             }
         }
+        return true;
     }
 
     isFreeOfStatics(rect, ignoreObject, ignoreUnisolid, tiletype) {
         if (!this.isFreeOfTiles(rect, ignoreUnisolid, tiletype)) return false;
 
-        return this.isFreeOf(rect, (1 << COLGROUP_STATIC), ignoreObject, ignoreUnisolid);
+        return this.isFreeOf(rect, (1 << CollisionGroup.COLGROUP_STATIC), ignoreObject, ignoreUnisolid);
     }
 
     isFreeOf(rect, colgroups, ignoreObject, ignoreUnisolid) {
-        for (const object of this.objects) {
+        for (const object of this.sectorScene.collisionObjects) {
             if (object === ignoreObject) continue;
             if (!object.isValid()) continue;
-            if (object.isUnisolid() && ignoreUnisolid) continue;
+            if (object.isUniSolid() && ignoreUnisolid) continue;
             if ((1 << object.getGroup()) & colgroups) {
                 if (rect.overlaps(object.getBBox())) return false;
             }

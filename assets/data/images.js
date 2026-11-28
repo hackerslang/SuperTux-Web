@@ -1,113 +1,15 @@
 ﻿export var imagesData = {
     "atlas": {
+        "tux": {
+            "image": "./assets/images/creatures/tux/atlas.png",
+            "json": "./assets/images/creatures/tux/atlas.json"
+        },
         "ice-spikes": {
             "image": "./assets/images/objects/spikes/ice-spikes.png",
             "json": "./assets/images/objects/spikes/ice-spikes.json"
         }
     },
     "images": {
-        "tux": {
-            "path": "./assets/images/creatures/tux/",
-            "sprites": [
-                {
-                    "name": "tux-gameover-",
-                    "value": "gameover-",
-                    "start": 0,
-                    "end": 3
-                },
-                {
-                    "name": "tux-duck-",
-                    "value": "duck-",
-                    "start": 0,
-                    "end": 4
-                },
-                {
-                    "name": "tux-idle-",
-                    "value": "idle-",
-                    "start": 0,
-                    "end": 11
-                },
-                {
-                    "name": "tux-scratch-",
-                    "value": "scratch-",
-                    "start": 0,
-                    "end": 7
-                },
-                {
-                    "name": "tux-skid",
-                    "value": "skid-0"
-                },
-                {
-                    "name": "tux-stand-0",
-                    "value": "stand-0"
-                },
-                {
-                    "name": "tux-idle-1",
-                    "value": "idle-0"
-                },
-                {
-                    "name": "tux-idle-2",
-                    "value": "idle-1"
-                },
-                {
-                    "name": "tux-jump-",
-                    "value": "jump-",
-                    "start": 0,
-                    "end": 2
-                },
-                {
-                    "name": "tux-fall-",
-                    "value": "jump-",
-                    "start": 3,
-                    "end": 7
-                },
-                {
-                    "name": "tux-walk-",
-                    "value": "walk-",
-                    "start": 0,
-                    "end": 7
-                },
-                {
-                    "name": "tux-run-",
-                    "value": "run-",
-                    "start": 0,
-                    "end": 7
-                },
-                {
-                    "name": "tux-kick-",
-                    "value": "kick-",
-                    "start": 0,
-                    "end": 5
-                },
-                {
-                    "name": "tux-climb-",
-                    "value": "climb-",
-                    "start": 0,
-                    "end": 7
-                },
-                {
-                    "name": "tux-hurt",
-                    "value": "jump-7"
-                }
-            ]
-        },
-        "tux-lean-startlvlscreen": {
-            "path": "./assets/images/creatures/tux/",
-            "sprites": [
-                {
-                    "name": "tux-l-walk-",
-                    "value": "walk-",
-                    "start": 0,
-                    "end": 7
-                },
-                {
-                    "name": "tux-l-jump-",
-                    "value": "jump-",
-                    "start": 0,
-                    "end": 2
-                }
-            ]
-        },
         "acid-rain": {
             "path": "./assets/images/level/weather/",
             "sprites": [

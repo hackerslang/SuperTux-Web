@@ -9,6 +9,11 @@
                     "ext": "wav"
                 },
                 {
+                    "name": "flip",
+                    "value": "flip",
+                    "ext": "wav"
+                },
+                {
                     "name": "tux-killed",
                     "value": "kill",
                     "ext": "wav"

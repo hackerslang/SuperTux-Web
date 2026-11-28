@@ -35,8 +35,12 @@ export class Sector {
     }
 
     getOriginalTileData(x, y) {
+        if (isNaN(x) || isNaN(y)) {
+            return undefined;
+        }
+
         if (y < 0 || y >= this.originalTileData.length || x < 0 || x >= this.originalTileData[0].length) {
-            return null;
+            return undefined;
         }
 
         return this.originalTileData[y][x];
