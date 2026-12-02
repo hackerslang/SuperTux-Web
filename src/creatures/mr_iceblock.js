@@ -264,7 +264,7 @@ export class MrIceBlock extends WalkingEnemy {
                 break;
 
             case EnemyIceState.ICESTATE_GRABBED:
-                assert(false);
+                //assert(false);
                 break;
         }
 

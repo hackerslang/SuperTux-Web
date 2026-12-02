@@ -38,6 +38,12 @@
                 end: 7,
             },
             {
+                key: 'tux-crawl',
+                caption: 'tux-crawl-',
+                start: 0,
+                end: 7
+            },
+            {
                 key: "tux-fall",
                 frames: [{ key: 'tux-jump-2' }],
                 frameRate: 24

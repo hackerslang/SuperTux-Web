@@ -9,6 +9,8 @@ export class CollisionObject {
         this.dest = new Rect();
         this.uniSolid = false;
 
+        this.pressure = new Phaser.Math.Vector2(0.0, 0.0);
+
         this.objectsHitBottom = [];
 
         this.isScheduledForRemoval = false;
@@ -51,6 +53,10 @@ export class CollisionObject {
         const dt = (typeof delta === 'number') ? delta / 1000 : 1 / 60;
 
         this.parent.setVelocity(movement.x / dt, movement.y / dt);
+    }
+
+    getPressure() {
+        return this.pressure;
     }
 
     collisionMovingObjectBottom(other) {

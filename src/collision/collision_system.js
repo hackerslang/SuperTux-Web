@@ -719,10 +719,17 @@ export class CollisionSystem {
             if (!object.isValid()) continue;
             if (object.isUniSolid() && ignoreUnisolid) continue;
             if ((1 << object.getGroup()) & colgroups) {
-                if (rect.overlaps(object.getBBox())) return false;
+                if (rect.overlaps(new Rect(object.bbox))) return false;
             }
         }
 
         return true;
+    }
+
+    isFreeOfMovingStatics(rect, ignoreObject, ignoreUnisolid) {
+        if (!this.isFreeOfTiles(rect, ignoreUnisolid)) return false;
+
+        return this.isFreeOf(rect, (1 << CollisionGroup.COLGROUP_STATIC) | (1 << CollisionGroup.COLGROUP_MOVING_STATIC) | (1 << CollisionGroup.COLGROUP_MOVING),
+            ignoreObject, ignoreUnisolid);
     }
 }

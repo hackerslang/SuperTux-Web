@@ -22,6 +22,11 @@
                     "name": "shoot",
                     "value": "shoot",
                     "ext": "wav"
+                },
+                {
+                    "name": "skid",
+                    "value": "skid",
+                    "ext": "wav"
                 }
             ]
         },

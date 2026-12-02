@@ -9,6 +9,7 @@ import { MovingSprite } from '../object/moving_object.js';
 import { Rect } from '../math/rect.js';
 import { EPSILON_COLLISION, SHIFT_DELTA } from '../common/constants.js';
 import { MathTux } from '../math/math_tux.js';
+import { Timer } from '../object/timer.js';
 
 export var PlayerBonus = {
     BONUS_NONE: 0,
@@ -17,6 +18,13 @@ export var PlayerBonus = {
     BONUS_AIR: 3,
     BONUS_EARTH: 4
 };      
+
+export var FallMode = {
+    ON_GROUND: 0,
+    JUMPING: 1,
+    TRAMPOLINE_JUMP: 2,
+    FALLING: 3
+};
 
 export class LeanTux extends Phaser.GameObjects.Sprite {
     constructor(config) {
@@ -49,7 +57,6 @@ export class Tux extends MovingSprite {
         this.scene = config.scene;
         
         this.HIT_FROM_BELOW_GRACE_TIME = 200;
-        this.hitFromBelowGraceTimer = 0;
 
         this.id = -10;
 
@@ -64,7 +71,7 @@ export class Tux extends MovingSprite {
         this.SPARKLE_BODY_HEIGHT = 80;
 
         this.setOrigin(0.5, 0);
-        this.adjustBodyStanding();
+        //this.BodyStanding();
         this.setDepth(999);
         this.health = config.health != null ? config.health : 3;
 
@@ -74,7 +81,6 @@ export class Tux extends MovingSprite {
         
         this.previouslyHitFromBelow = false;
 
-        this.killTimer = 0;
         this.wasHurt = 0;
         this.hurtStep = 0;
         this.damagedToggle = false;
@@ -86,12 +92,11 @@ export class Tux extends MovingSprite {
         this.isDeactivated = false;
 
         this.canJump = true;
-        this.isDucked = false;
+        this.duck = false;
         this.isBigFlag = true;
-        this.isOnGroundFlag = true;
-        this.fallMode = this.ON_GROUND;
-
-        this.ON_GROUND = 0;
+        this.isOnGroundFlag = false;
+        this.wasOnGroundForCollision = false;
+        this.fallMode = FallMode.ON_GROUND;
 
         this.SKID_XM = 200;
 
@@ -127,16 +132,22 @@ export class Tux extends MovingSprite {
         this.BUTTJUMP_SPEED = 800;
         this.JUMP_GRACE_TIME = 180;
         this.SKID_TIME = 100;
+        this.DUCKED_TUX_HEIGHT = 31.8;
 
         this.CLIMBING_PRESSED_TIME = 500;
+        this.UNDUCK_HURT_TIME = 0.25;
+
+        this.COYOTE_TIME = 0.1;
+
+        this.MAX_SLIDE_ROTATING_TIME = 0.15;
+        this.MIN_SLIDE_ROTATING_TIME = 0.075;
 
         this.BIG_TUX_HEIGHT = 62.8;
         this.JUMP_EARLY_APEX_FACTOR = 3;
 
-        this.jumpButtonTimer = 0;
-        this.fallingStartTimer = 0;
-        this.climbingPressedTimer = 0;
+        this.MAX_SLIDE_SPEED = 700.;
 
+        this.SWIM_BOOST_SPEED = 600.;
         this.flipped = false;
 
         this.direction = this.DIRECTION_RIGHT;
@@ -149,11 +160,29 @@ export class Tux extends MovingSprite {
         this.invincible = false;
         this.invincibleStep = 0;
         this.invincibleIndex = 0;
-        this.invincibleTimer = 0;
+
+        this.hitFromBelowGraceTimer = new Timer();
+        this.buttjumpTimer = new Timer();
+        this.killTimer = new Timer();
+        this.jumpButtonTimer = new Timer();
+        this.fallingStartTimer = new Timer();
+        this.climbingPressedTimer = new Timer();
+        this.invincibleTimer = new Timer();
+        this.postDamageSafetyTimer = new Timer();
+        this.tempSafetyTimer = new Timer();
+        this.skiddingTimer = new Timer();
+        this.idleTimer = new Timer();
+        this.cannotPeformActionTimer = new Timer();
+        this.kickTimer = new Timer();
+        this.coyoteTimer = new Timer();
+        this.unduckHurtTimer = new Timer();
+        this.tagTimer = new Timer();
+        this.secondGrowupSoundTimer = new Timer();
+        this.idleTimer = new Timer();
+        this.slidingRotationTimer = new Timer();
 
         this.isIntentionallySafe = false;
-        this.postDamageSafetyTimer = 0;
-        this.tempSafetyTimer = 0;
+
 
         this.ghostMode = false;
 
@@ -167,8 +196,6 @@ export class Tux extends MovingSprite {
         ];
 
         this.floorNormal = new Phaser.Math.Vector2(0, 0);
-
-        this.skiddingTimer = 0;
 
         this.INVINCIBLE_TIME = 14000;
         this.INVINCIBLE_TIME_WARNING = 2000;
@@ -185,7 +212,7 @@ export class Tux extends MovingSprite {
         this.particleSprites = [];
         this.particleMaxId = 0;
 
-        this.adjustBodyStandingRight();
+        //this.adjustBodyStandingRight();
         this.hasPlayedDuck = false;
         this.hasPlayedKick = false;
         this.hasPlayerJump = false;
@@ -206,7 +233,7 @@ export class Tux extends MovingSprite {
         ];
         this.idleStage = 0;
         this.TIME_UNTIL_IDLE = 5000;
-        this.idleTimer = 0;
+
 
         this.objectName = "Tux";
 
@@ -219,8 +246,6 @@ export class Tux extends MovingSprite {
         //When Tux climbs, he can hang with his arms at the climbing fence. This padding allows him to hang at the bottom of the climbing fence, while hanging
         //with his head below the fence. This is approximately the length of his hands.
         this.climbingTopPadding = 10;
-
-        this.cannotPeformActionTimer = 0;
 
         this.hurtFalling = false;
 
@@ -243,6 +268,14 @@ export class Tux extends MovingSprite {
 
         this.MAX_FIRE_BULLETS = 2;
 
+        this.setCollisionBoxesForAnimations();
+        this.body.updateFromGameObject();
+        this.collisionObject.bbox = new Rect({
+            left: this.body.x,
+            top: this.body.y,
+            width: this.body.width,
+            height: this.body.height
+        });
         this.setCustomGravityIfNeeded();
     }
 
@@ -293,12 +326,19 @@ export class Tux extends MovingSprite {
     setCustomGravityIfNeeded() {
         var customGravity = Sector.getCurrentSector().getCustomGravity();
 
-        if (customGravity !== undefined) {
-            this.body.setGravityX(customGravity.x || 0);
-            this.body.setGravityY(customGravity.y || GAME_GRAVITY);
-
-            this.saveGravityY();
+        if (customGravity != null) {
+            this.body.setGravityX(customGravity.x ?? 0);
         }
+
+        this.savedGravityY = (customGravity?.y ?? GAME_GRAVITY) - GAME_GRAVITY;
+        this.body.setGravityY(this.savedGravityY);
+    }
+
+    restoreGravityY() {
+        if (!this.body || this.savedGravityY === undefined) return;
+
+        const modifier = this.jumpEarlyApex ? this.JUMP_EARLY_APEX_FACTOR : 1;
+        this.body.setGravityY((GAME_GRAVITY + this.savedGravityY) * modifier - GAME_GRAVITY);
     }
 
     getOriginalLevel() {
@@ -349,12 +389,20 @@ export class Tux extends MovingSprite {
         this.body.setAccelerationY(acceleration);
     }
 
+    setAcceleration(accelerationX, accelerationY) {
+        this.body.setAcceleration(accelerationX, accelerationY);
+    }
+
     getVelocityX() {
         return this.body.velocity.x;
     }
 
     getVelocityY() {
         return this.body.velocity.y;
+    }
+
+    setVelocity(velocityX, velocityY) {
+        this.body.setVelocity(velocityX, velocityY);
     }
 
     setVelocityX(velocity) { 
@@ -377,11 +425,6 @@ export class Tux extends MovingSprite {
         this.playAnimation('tux-gameover');
     }
 
-    jump() {
-        this.setVelocityY(-200);
-        this.playAnimation('tux-jump');
-    }
-
     doBackflip() {
         if (!this.duck)
             return;
@@ -392,7 +435,7 @@ export class Tux extends MovingSprite {
 
         this.backflipDirection = (this.direction === this.DIRECTION_LEFT) ? 1 : -1;
         this.backflipping = true;
-        this.jump((this.getBonus() === this.BONUS_AIR) ? -720.0 : -580.0);
+        this.doJump((this.getBonus() === this.BONUS_AIR) ? -720.0 : -580.0);
         SoundManager.current().play("flip", this.getPos());
         this.backflipTimer.start(this.BACKFLIP_TIME);
     }
@@ -464,9 +507,19 @@ export class Tux extends MovingSprite {
 
         return direction;
     }
-
+    
     collisionSolid(hit) {
         this.handleCollisionLogic(hit);
+    }
+
+    followDownwardSlope() {
+        if (this.onGround() && !this.swimming && !this.dying) {
+            if (this.floorNormal.y != 0) {
+                if (this.floorNormal.x * this.getVelocityX() >= 0) {
+                    this.setVelocityY(Math.abs(this.getVelocityX()) * Math.abs(this.floorNormal.x) + 100);
+                }
+            }
+        }
     }
 
     handleCollisionLogic(hit) {
@@ -474,40 +527,40 @@ export class Tux extends MovingSprite {
             // Ignore transient "standing" hits immediately after a head bump.
             // This prevents getting stuck under bouncing blocks when top/bottom
             // contacts are reported in quick succession.
-            if (this.hitFromBelowGraceTimer > 0 && this.previouslyHitFromBelow) {
+            if (this.hitFromBelowGraceTimer.getTimeLeft() > 0 && this.previouslyHitFromBelow) {
                 this.isOnGroundFlag = false;
-                super.restoreGravityY();
+                this.restoreGravityY();
 
                 return;
             }
 
-            if (this.getVelocityY() > 0) {
-                super.saveGravityY();
+            // if (this.getVelocityY() > 0) {
                 this.setVelocityY(0);
                 this.setAccelerationY(0);
                 this.body.setGravityY(0);
-            }
+            //}
 
-            if (!this.isSwimming()) {
+            if (!this.swimming) {
                 this.isOnGroundFlag = true;
                 this.previouslyHitFromBelow = false;
-                this.hitFromBelowGraceTimer = 0;
+                this.hitFromBelowGraceTimer.stop();
             }
 
             this.floorNormal = hit.slopeNormal;
+            this.followDownwardSlope();
             this.isSlideJumpingFalling = false;
             this.slideJumping = false;
         } else if (hit.top) {
-            if (this.hitFromBelowGraceTimer <= 0) {
+            if (this.hitFromBelowGraceTimer.check()) {
                 this.setVelocityY(30);
                 this.setAccelerationY(0);
                 this.previouslyHitFromBelow = true;
-                this.hitFromBelowGraceTimer = this.HIT_FROM_BELOW_GRACE_TIME;
+                this.hitFromBelowGraceTimer.start(this.HIT_FROM_BELOW_GRACE_TIME);
                 this.isOnGroundFlag = false;
-                super.restoreGravityY();
+                this.restoreGravityY();
             }
         } else {
-            super.restoreGravityY();
+            this.restoreGravityY();
         }
 
         if ((hit.left || hit.right) && hit.slopeNormal.x == 0) {
@@ -573,7 +626,7 @@ export class Tux extends MovingSprite {
         var enemy = other.parent.isEnemy ? other.parent : undefined;
 
         if (enemy !== undefined) {
-            if (this.isIntentionallySafe || this.postDamageSafetyTimer > 0 || this.tempSafetyTimer > 0 || this.invincibleTimer > 0)
+            if (this.isIntentionallySafe || this.postDamageSafetyTimer.started() || this.tempSafetyTimer.started() || this.invincibleTimer.started())
                 return HitResponse.FORCE_MOVE;
             if (this.stone)
                 return HitResponse.ABORT_MOVE;
@@ -586,7 +639,7 @@ export class Tux extends MovingSprite {
     }
 
     tryGrab() {
-        if (this.getKeyController().pressed('grab') && !this.grabbedObject && !(this.ducked ^ this.crawl) && !this.releasedObject) {
+        if (this.getKeyController().pressed('grab') && !this.grabbedObject && !(this.duck ^ this.crawl) && !this.releasedObject) {
             var pos = new Phaser.Math.Vector2(0, 0);
 
             if (!this.swimming && !this.waterJump) {
@@ -622,14 +675,12 @@ export class Tux extends MovingSprite {
             return;
         }
 
-        if (this.hitFromBelowGraceTimer > 0) {
-            this.hitFromBelowGraceTimer -= delta;
+        if (this.hitFromBelowGraceTimer.started()) {
+            this.hitFromBelowGraceTimer.update(time, delta);
         }
 
-        //this.stayInStaticsIfNeeded();
-
         // Rounding bug phaser, character lowers slowly without this fix!
-        if (!this.isClimbing) { this.body.y = Math.floor(this.body.y); }
+        if (!this.isClimbing && (!this.onGround() || this.floorNormal.x == 0)) { this.body.y = Math.floor(this.body.y); }
 
         if (!this.onGround()) {
             this.previouslySavedGravity = false;
@@ -646,30 +697,42 @@ export class Tux extends MovingSprite {
 
         //this.fallIfMightAlmostFallOverEdge();
 
-        if (this.fallingStartTimer > 0) {
-            this.fallingStartTimer -= delta;
+        if (this.fallingStartTimer.started()) {
+            this.fallingStartTimer.update(time, delta);
         }
 
-        if (this.skiddingTimer > 0) {
-            this.skiddingTimer -= delta;
+        if (this.skiddingTimer.started()) {
+            this.skiddingTimer.update(time, delta);
         }
 
-        if (this.hitFromBelowGraceTimer > 0) {
-            this.hitFromBelowGraceTimer -= delta;
+        if (this.hitFromBelowGraceTimer.started()) {
+            this.hitFromBelowGraceTimer.update(time, delta);
         }
 
-        if (this.kickTimer > 0) {
-            this.kickTimer -= delta;
+        if (this.buttjumpTimer.started()) {
+            this.buttjumpTimer.update(time, delta);
+        }
+
+        if (this.kickTimer.started()) {
+            this.kickTimer.update(time, delta);
         } else {
             this.hasPlayedKick = false;
         }
 
-        if (this.idleTimer > 0) {
-            this.idleTimer -= delta;
+        if (this.idleTimer.started()) {
+            this.idleTimer.update(time, delta);
         }
 
-        if (this.coyoteTimer > 0) {
-            this.coyoteTimer -= delta;
+        if (this.coyoteTimer.started()) {
+            this.coyoteTimer.update(time, delta);
+        }
+
+        if (this.unduckHurtTimer.started()) {
+            this.unduckHurtTimer.update(time, delta);
+        }
+
+        if (this.tagTimer.started()) {
+            this.tagTimer.update(time, delta);
         }
 
         if (this.activeBubbles !== undefined && this.activeBubbles.length > 0) {
@@ -685,13 +748,13 @@ export class Tux extends MovingSprite {
                     right: bubble.x + 16,
                     bottom: bubble.y + 16
                 };
-                let isOutOfWater = this.scene.isFreeOfTiles(bubbleBox, true, Tile.WATER);
-                let hitsSolid = !this.scene.isFreeOfTiles(bubbleBox, false, Tile.SOLID);
+                let isOutOfWater = this.scene.isFreeOfTiles(bubbleBox, true, TileType.WATER);
+                let hitsSolid = !this.scene.isFreeOfTiles(bubbleBox, false, TileType.SOLID);
                 return !(isOutOfWater || hitsSolid);
             });
         }
 
-        if (this.velocityOverride && new Phaser.Math.Vector2(this.getVelocityX(), this.getVelocityY()).length() < SWIM_BOOST_SPEED) {
+        if (this.velocityOverride && new Phaser.Math.Vector2(this.getVelocityX(), this.getVelocityY()).length() < this.SWIM_BOOST_SPEED) {
             this.velocityOverride = false;
         }
 
@@ -710,13 +773,13 @@ export class Tux extends MovingSprite {
             }
             
             if ((this.onGround() || this.climbing || this.doesButtJump) && this.waterJump) {
-                if (this.isBig() && !this.stone /* && !this.adjustHeight(this.BIG_TUX_HEIGHT)*/) {
+                if (this.isBig() && !this.stone && !this.adjustHeight(this.BIG_TUX_HEIGHT)) {
                     //Force Tux's box up a little in order to not phase into floor
                     // this.adjustHeight(this.BIG_TUX_HEIGHT, 10.0);
-                    // this.doDuck();
+                    this.doDuck();
                 }
                 else if (!this.isBig() || (this.stone && !this.growing)) {
-                    //this.adjustHeight(this.SMALL_TUX_HEIGHT);
+                    this.adjustHeight(this.SMALL_TUX_HEIGHT);
                 }
                 this.direction = (this.getVelocityX() >= 0.0) ? this.DIRECTION_RIGHT : this.DIRECTION_LEFT;
                 this.waterJump = false;
@@ -746,7 +809,7 @@ export class Tux extends MovingSprite {
                     }
                 }
 
-                if (this.bubbleTimer <= 0) {
+                if (this.bubbleTimer.check()) {
                     var beakLocalOffset = new Phaser.Math.Vector(30, 0.0);
                     var bigOffsetX = this.isBig() ? 4.0 : 0.0;
 
@@ -764,11 +827,11 @@ export class Tux extends MovingSprite {
                     // Determine direction based on the radians
                     if (Math.abs(this.swimmingAngle) > Math.PI / 2) // Facing left
                     {
-                      beakPosition = playerCenter + new Phaser.Math.Vector(rotatedBeakOffsetX - bigOffsetX * 2, rotatedBeakOffsetY);
+                      beakPosition = playerCenter + new Phaser.Math.Vector2(rotatedBeakOffsetX - bigOffsetX * 2, rotatedBeakOffsetY);
                     }
                     else // Facing right (including straight up or down)
                     {
-                      beakPosition = playerCenter + new Phaser.Math.Vector(rotatedBeakOffsetX - 4.0 + bigOffsetX, rotatedBeakOffsetY);
+                      beakPosition = playerCenter + new Phaser.Math.Vector2(rotatedBeakOffsetX - 4.0 + bigOffsetX, rotatedBeakOffsetY);
                     }
 
                     var numBubbles = Math.floor(Math.random() * (3 - 1 + 1)) + 1;
@@ -780,9 +843,9 @@ export class Tux extends MovingSprite {
                         var bubbleSprite = this.bubblesSprite.clone();
                         bubbleSprite.anims.play(selectedAction);
 
-                        var bubblePos = new Phaser.Math.Vector(0, 0);
+                        var bubblePos = new Phaser.Math.Vector2(0, 0);
                         if (Math.abs(this.m_swimming_angle) > Math.PI / 2) { // Facing left
-                            bubblePos = beakPosition + new Phaser.Math.Vector(offsetX - bigOffsetX * 2, offsetY);
+                            bubblePos = beakPosition + new Phaser.Math.Vector2(offsetX - bigOffsetX * 2, offsetY);
                         } else { // Facing right (including straight up or down)
                             bubblePos = beakPosition + new Phaser.Math.Vector(offsetX - 4.0 + bigOffsetX, offsetY);
                         }
@@ -800,7 +863,7 @@ export class Tux extends MovingSprite {
                     }
 
                     // Restart the timer for the next wave of bubbles
-                    this.bubbleTimer = (0.8 + Math.random() * 0.6);
+                    this.bubbleTimer.start(0.8 + Math.random() * 0.6, false);
                 }
             } else {
                 if (canSwimHere && !this.climbing) {
@@ -865,19 +928,7 @@ export class Tux extends MovingSprite {
             this.setAngle(this.getAngle() + this.getMovement(delta).x * 3.141592653898 / 2 / f);
         }
 
-        if (Math.abs(this.getVelocityX()) > this.MAX_WALK_XM) {
-            this.collisionObject.setWidth(this.RUNNING_TUX_WIDTH);
-        } else {
-            this.collisionObject.setWidth(this.TUX_WIDTH);
-        }
-
-        if (this.onGround() && !this.swimming && !this.dying) {
-            if (this.floorNormal.y != 0) {
-                if ((this.floorNormal.x * this.getVelocityX()) >= 0) {
-                    this.setVelocityY((Math.abs(this.getVelocityX()) * Math.abs(this.floorNormal.x)) + 100);
-                }
-            }
-        }
+        this.followDownwardSlope();
 
         this.setCollisionBoxesForAnimations();
 
@@ -891,33 +942,33 @@ export class Tux extends MovingSprite {
         if (this.backflipping && !this.dying) {
             //prevent player from changing direction when backflipping
             this.direction = (this.backflipDirection == 1) ? this.DIRECTION_LEFT : this.DIRECTION_RIGHT;
-            if (this.backflipTimer > 0) this.setVelocityX(100.0 * this.backflipDirection);
+            if (this.backflipTimer.started()) this.setVelocityX(100.0 * this.backflipDirection);
         }
 
         if (this.onGround()) {
-            this.coyoteTimer = this.COYOTE_TIME * ((this.sliding || this.stone) ? 2.0 : 1.0);
+            this.coyoteTimer.start(this.COYOTE_TIME * ((this.sliding || this.stone) ? 2.0 : 1.0), false);
         }
 
         if (this.onGround() || Level.isInClimbingFence(this, this.scene)) {
-            this.fallMode = this.ON_GROUND;
+            this.fallMode = FallMode.ON_GROUND;
             this.lastGroundY = this.y;
             this.fallingFlagStart = false;
         } else {
             if (!this.fallingFlagStart && !this.jumping) {
-                this.fallingStartTimer = 300;
+                this.fallingStartTimer.start(300, false);
                 this.fallingFlagStart = true;
             }
 
             if (this.y > this.lastGroundY) {
-                this.fallMode = this.FALLING;
-            } else /*if (this.fallMode === this.ON_GROUND)*/ {
-                this.fallMode = this.JUMPING;
+                this.fallMode = FallMode.FALLING;
+            } else if (this.fallMode === FallMode.ON_GROUND) {
+                this.fallMode = FallMode.JUMPING;
             }
         }
 
         if (this.onGround()) {
             this.jumping = false;
-            if (this.backflipping && (this.backflipTimer.get_timegone() > 0.15)) {
+            if (this.backflipping && (this.backflipTimer.getTimegone() > 0.15)) {
                 this.backflipping = false;
                 this.backflipDirection = 0;
                 this.setVelocityX(0);
@@ -932,9 +983,9 @@ export class Tux extends MovingSprite {
             }
         }
 
-        if (this.secondGrowupSoundTimer <= 0) {
+        if (this.secondGrowupSoundTimer.check()) {
             this.scene.sound.play("grow");
-            this.secondGrowupSoundTimer = 0;
+            this.secondGrowupSoundTimer.stop();
         }
 
         if (this.boost != 0) {
@@ -957,8 +1008,8 @@ export class Tux extends MovingSprite {
         if (this.invincible) {
             this.forceUpdateSprites(this.particleSprites, time, delta);
 
-            if (this.invincibleTimer > 0) {
-                this.invincibleTimer -= delta;
+            if (this.invincibleTimer.started) {
+                this.invincibleTimer.update(time, delta);
                 this.invincibleStep += delta;
 
                 var random = Math.floor(Math.random() * 3);
@@ -969,7 +1020,7 @@ export class Tux extends MovingSprite {
 
                         var sparkleKey = "";
 
-                        if (this.invincibleTimer > this.INVINCIBLE_TIME_WARNING) {
+                        if (this.invincibleTimer.getTimeLeft() > this.INVINCIBLE_TIME_WARNING) {
                             if (this.sparkleEveryOther) {
                                 sparkleKey = "sparkle-medium";
                             } else {
@@ -1025,9 +1076,9 @@ export class Tux extends MovingSprite {
                 }
 
                 if (this.targetSlidingAngle != floorAngle) {
-                    var currentVelocity = Phaser.Math.Distance.Between(0, 0, this.physic.velocity.x, this.physic.velocity.y);
+                    var currentVelocity = Phaser.Math.Distance.Between(0, 0, this.getVelocityX(), this.getVelocityY());
                     var maxVelocity = 500.0;
-                    var rotationTime = MIN_SLIDE_ROTATING_TIME + (1.0 - (Math.min(maxVelocity, currentVelocity) / maxVelocity)) * (MAX_SLIDE_ROTATING_TIME - MIN_SLIDE_ROTATING_TIME);
+                    var rotationTime = this.MIN_SLIDE_ROTATING_TIME + (1.0 - (Math.min(maxVelocity, currentVelocity) / maxVelocity)) * (this.MAX_SLIDE_ROTATING_TIME - this.MIN_SLIDE_ROTATING_TIME);
                     this.lastSlidingAngle = this.currentSlidingAngle;
                     this.targetSlidingAngle = floorAngle;
                     this.slidingRotationTimer.start(rotationTime);
@@ -1038,12 +1089,10 @@ export class Tux extends MovingSprite {
                     var angleDifference = this.targetSlidingAngle - this.lastSlidingAngle;
 
                     slidingAngle = this.currentSlidingAngle = this.lastSlidingAngle + (angleDifference * progress);
-                }
-                else {
+                } else {
                     slidingAngle = this.lastSlidingAngle = floorAngle;
                 }
-            }
-            else {
+            } else {
                 if (!this.jumping && !this.isSlidejumpFalling) {
                     slidingAngle = Phaser.Math.RadToDeg(Math.atan2(this.getVelocityY(), this.getVelocityX()));
                     if (this.getVelocityX() < 0.0)
@@ -1051,8 +1100,7 @@ export class Tux extends MovingSprite {
                         slidingAngle -= 180.0;
                     }
                     this.targetSlidingAngle = this.currentSlidingAngle = slidingAngle;
-                }
-                else {
+                } else {
                     // Do not rotate while slidejump animation is displayed
                     slidingAngle = 0.0;
                 }
@@ -1065,9 +1113,8 @@ export class Tux extends MovingSprite {
                 this.sliding = false;
                 this.slidejumping = false;
 
-                this.standUp(false);
-            } else if (this.floorNormal.y == 0.0 && Math.abs(this.physic.getVelocityX()) <= 1.0)
-            {
+                this.doStandUp(false);
+            } else if (this.floorNormal.y == 0.0 && Math.abs(this.getVelocityX()) <= 1.0) {
                 if (this.isBig() || this.growing)
                     this.crawl = true;
                 this.sliding = false;
@@ -1088,7 +1135,7 @@ export class Tux extends MovingSprite {
             }
         }
 
-        if (this.doesButtjump || (this.stone && this.getVelocityY() > 30 && !this.coyoteTimer > 0)) {
+        if (this.doesButtjump || (this.stone && this.getVelocityY() > 30 && !this.coyoteTimer.started())) {
             let downbox = this.getBbox().grown(-1);
             downbox.top = this.getBbox().getBottom();
             downbox.bottom = downbox.getBottom() + 16;
@@ -1125,11 +1172,12 @@ export class Tux extends MovingSprite {
         }
 
         this.iceThisFrame = false;
+        this.wasOnGroundForCollision = this.onGround();
         this.isOnGroundFlag = false;
 
         if (this.wasHurt > 0 && !this.invincible) {
-            if (this.cannotPeformActionTimer > 0) {
-                this.cannotPeformActionTimer -= delta;
+            if (this.cannotPeformActionTimer.started()) {
+                this.cannotPeformActionTimer.update(time, delta);
             }
 
             this.wasHurt -= delta;
@@ -1143,7 +1191,7 @@ export class Tux extends MovingSprite {
             this.alpha = this.damagedToggle ? 0.3 : 1;
         }
 
-        if (this.cannotPeformActionTimer <= 0 && (this.isClimbing || this.onGround())) {
+        if (this.cannotPeformActionTimer.check() && (this.isClimbing || this.onGround())) {
             this.hurtFalling = false;
         }
 
@@ -1152,159 +1200,277 @@ export class Tux extends MovingSprite {
         if (this.jumping && (this.onGround())) {
             this.jumping = false;
             this.canJump = true;
-            this.jumpButtonTimer = this.JUMP_GRACE_TIME;
+            this.jumpButtonTimer.start(this.JUMP_GRACE_TIME);
         }
 
-        if (this.jumpButtonTimer > 0) {
-            this.jumpButtonTimer -= delta;
+        if (this.jumpButtonTimer.started()) {
+            this.jumpButtonTimer.update(time, delta);
         }
     }
 
-    adjustHeight(newHeight, bottomOffset) {
-        var bbox2 = this.getBbox();
-        bbox2.move(new Phaser.Math.Vector2(0, this.getBbox().getHeight() - newHeight - bottomOffset));
-        bbox2.height = newHeight;
+    slide() {
+        if (this.swimming || this.waterJump || this.stone) {
+            this.sliding = false;
+            this.wasCrawlingBeforeSlide = false;
+            return;
+        }
 
+        this.sliding = true;
 
-        if (newHeight > this.getBbox().getHeight()) {
-            //Rectf additional_space = bbox2;
-            //additional_space.set_height(newHeight - m_col.m_bbox.get_height());
-            if (!this.scene.isFreeOfStatics(bbox2, this, true))
+        if (this.onGround()) {
+            if (this.getVelocityX() > 0.) {
+                this.direction = this.DIRECTION_RIGHT;
+            } else if (this.getVelocityX() < 0.) {
+                this.direction = this.DIRECTION_LEFT;
+            }
+        }
+
+        //pre_slide helps us detect the ground where Tux is about to slide on because sometimes on_ground() doesn't work or isn't relevant
+        var preSlideBox = this.getBbox();
+        var fastFallSpeed = this.getVelocityY() <= 400. ? 0.: this.getVelocityY() * 0.03;
+        preSlideBox.setBottom(this.getBbox().getBottom() + fastFallSpeed + 16.);
+        var preSlide = !this.scene.isFreeOfStatics(preSlideBox);
+
+        if (Math.abs(this.getVelocityX()) > this.MAX_SLIDE_SPEED) {
+            this.setAccelerationX(-this.getVelocityX());
+        } else {
+            if (!preSlide) {
+                this.setAccelerationX(0.);
+            } else {
+                //handle adding acceleration from falling down
+                if (this.sliding && !this.onGround() && this.floorNormal.x * this.getVelocityX() <= 0. && this.getVelocityY() > 0.) {
+                    //less max momentum when getting it on flat surfaces
+                    if (Math.abs(this.getVelocityX()) + (Math.abs(this.getVelocityY()) * 0.2) <= this.MAX_FALL_SLIDE_SPEED) {
+                        this.setVelocityX(this.getVelocityX() + (Math.abs(this.getVelocityY()) * (this.direction == this.DIRECTION_LEFT ? -0.125 : 0.125)));
+                    } else {
+                        this.setVelocityX(this.MAX_FALL_SLIDE_SPEED * (this.direction == this.DIRECTION_LEFT ? -1. : 1.));
+                    }
+                }
+
+                //handle adding acceleration from sliding down, removing it from reaching floor or an incline
+                if (this.floorNormal.y == 0. && this.canJump)
+                {
+                    if (!this.slidejumping && !this.jumping) {
+                        this.applyFriction();
+                    }
+                } else {
+                    if (this.floorNormal.x > 0.) {
+                        this.setAccelerationX((this.direction == this.DIRECTION_LEFT ? this.UP_SLIDE_ACCEL : this.DOWN_SLIDE_ACCEL) * Math.abs(this.floorNormal.x));
+                    }
+
+                    if (this.floorNormal.x < 0.) {
+                        this.setAccelerationX((this.direction == this.DIRECTION_RIGHT ? -this.UP_SLIDE_ACCEL : -this.DOWN_SLIDE_ACCEL) * Math.abs(this.floorNormal.x));
+                    }
+                }
+
+                // passed on from handle_collision_logic(), we'll give the player an
+                // initial speed boost if they slide
+                if (this.doesButtjump) {
+                    // ...but not if we're already moving a bit
+                    if (Math.abs(this.getVelocityX()) < 267.)
+                    this.setVelocityX((this.floorNormal.x > 0 ? 1 : -1) * (this.MAX_SLIDE_SPEED / 3.));
+                    this.doesButtjump = false;
+                    this.buttjumpStomp = false;
+                }
+            }
+        }
+    }
+
+    adjustHeight(newHeight, bottomOffset = 0) {
+        const bbox = this.getBbox();
+        const bbox2 = new Rect({
+            left: bbox.left,
+            top: bbox.getBottom() - newHeight - bottomOffset,
+            width: bbox.getWidth(),
+            height: newHeight
+        });
+
+        if (newHeight > bbox.getHeight() && !this.scene.isFreeOfStatics(bbox2, this, true)) {
             return false;
         }
 
-        // adjust bbox accordingly
-        // note that we use members of moving_object for this, so we can run this during CD, too
-        this.getBbox().top = bbox2.p1().y;
-        this.getBbox().left = bbox2.p1().x;
-        this.body.setSize(bbox2.getWidth(), bbox2.getHeight());
+        this.body.y += this.body.height - newHeight - bottomOffset;
+        this.body.setSize(this.body.sourceWidth, newHeight, false);
+        this.collisionObject.bbox = bbox2;
         return true;
     }
 
     setCollisionBoxesForAnimations() {
-        if (this.texture.key == "tux" && this.frame.name == "skid-0.png") {
-            this.adjustBody(64, 63, 1, 14);
-        } else if (this.anims.getName() == 'tux-stand') {
-            this.adjustBodyStanding();
-        } else if (this.anims.getName() == 'tux-walk') {
-            let textureKey = this.anims.currentFrame.textureFrame;
+        const animation = this.getCurrentAnimationKey();
+        const frame = this.frame.name;
+        let hitbox = [16, 14, 32, 64];
 
-            switch (textureKey) {
-                case "walk-0.png":
-                    this.adjustBody(52, 65, 7, 14);
-                    break;
-                case "walk-1.png":
-                    this.adjustBody(53, 66, 7, 12);
-                    break;
-                case "walk-2.png":
-                    this.adjustBody(53, 60, 7, 18);
-                    break;
-                case "walk-3.png":
-                    this.adjustBody(39, 63, 11, 15);
-                    break;
-                case "walk-4.png":
-                    this.adjustBody(47, 65, 10, 13);
-                    break;
-                case "walk-5.png":
-                    this.adjustBody(51, 65, 10, 13);
-                    break;
-                case "walk-6.png":
-                    this.adjustBody(50, 60, 10, 18);
-                    break;
-                case "walk-7.png":
-                    this.adjustBody(41, 64, 12, 15);
-                    break;
-                default:
-                    console.log("Error: invalid texture in tux-walk!");
-                    break;
-            }
-        } else if (this.anims.getName() == 'tux-run') {
-            let textureKey = this.anims.currentFrame.textureFrame;
-
-            if (this.direction == this.DIRECTION_RIGHT) {
-                switch (textureKey) {
-                    case "run-0.png":
-                    case "run-1.png":
-                        this.adjustBody(62, 64, 7, 12);
-                        break;
-                    case "run-2.png":
-                        this.adjustBody(67, 61, 3, 15);
-                        break;
-                    case "run-3.png":
-                        this.adjustBody(60, 58, 5, 18);
-                        break;
-                    case "run-4.png":
-                    case "run-5.png":
-                        this.adjustBody(60, 63, 5, 13);
-                        break;
-                    case "run-6.png":
-                        this.adjustBody(66, 61, 3, 15);
-                        break;
-                    case "run-7.png":
-                        this.adjustBody(60, 58, 5, 18);
-                        break;
-                    default:
-                        console.log("Error: invalid texture in tux-run!");
-                        break;
-                }
-            }
-        } else if (this.anims.getName() == 'tux-jump') {
-            let textureKey = this.anims.currentFrame.textureFrame;
-
-            if (this.direction == this.DIRECTION_RIGHT) {
-                switch (textureKey) {
-                    case "jump-0.png":
-                        this.adjustBody(59, 70, 1, 0);
-                        break;
-                    case "jump-1.png":
-                    case "jump-2.png":
-                        this.adjustBody(62, 77, 1, 0);
-                        break;
-                    default:
-                        console.log("Error: invalid texture in tux-jump!");
-                }
-
-            } else {
-
-            }
-        } else if (this.anims.getName() == 'tux-fall') {
-            if (this.direction == this.DIRECTION_RIGHT) {
-                this.adjustBody(62, 77, 1, 0);
-            }
-        } else if (this.anims.getName() == 'tux-kick') {
-            let textureKey = this.anims.currentFrame.textureFrame;
-
-            if (textureKey == "kick-0.png") {
-                if (this.direction == this.DIRECTION_RIGHT) {
-                    this.adjustBody(42, 57, 10, 20);
-                } else {
-
-                }
-
-            } else if (textureKey == "kick-1.png") {
-                this.adjustBody(43, 46, 11, 31);
-            } else if (textureKey == "kick-2.png") {
-                this.adjustBody(50, 31, 8, 46);
-            } else if (textureKey == "kick-3.png") {
-                this.adjustBody(46, 36, 8, 41);
-            } else if (textureKey == "kick-4.png") {
-                this.adjustBody(46, 36, 8, 41);
-            }
-        } else if (this.anims.getName() == 'tux-duck') {
-            let textureKey = this.anims.currentFrame.textureFrame;
-
-            if (textureKey == "duck-0.png") {
-                this.adjustBody(43, 57, 11, 20);
-            } else if (textureKey == "duck-1.png") {
-                this.adjustBody(43, 46, 11, 31);
-            } else if (textureKey == "duck-2.png") {
-                this.adjustBody(50, 31, 8, 46);
-            } else if (textureKey == "duck-3.png") {
-                this.adjustBody(46, 36, 8, 41);
-            } else if (textureKey == "duck-4.png") {
-                this.adjustBody(46, 36, 8, 41);
-            }
+        if (this.duck && !this.crawl) {
+            hitbox = [16, 45, 32, 32];
+        } else if (this.crawl || animation === 'tux-crawl' || animation === 'tux-slide') {
+            hitbox = [32, 46, 64, 32];
+        } else if (animation === 'tux-run') {
+            hitbox = [this.direction === this.DIRECTION_LEFT ? 20 : 18, 14, 32, 64];
+        } else if (animation === 'tux-climb' || animation === 'tux-climb-hang') {
+            hitbox = [16, 16, 32, 64];
+        } else if (animation === 'tux-backflip' || animation === 'tux-slidejump') {
+            hitbox = [19, 28, 32, 32];
+        } else if (animation === 'tux-buttjump' || animation === 'tux-stomp') {
+            hitbox = [16, 14, 32, 46];
+        } else if (animation === 'tux-float' || animation === 'tux-swim' || animation === 'tux-swimboost' || animation === 'tux-swimjump') {
+            hitbox = [32, 15, 64, 32];
+        } else if (animation === 'tux-walljump') {
+            hitbox = [this.direction === this.DIRECTION_LEFT ? 8 : 24, 14, 32, 64];
+        } else if (animation === 'tux-gameover') {
+            hitbox = [18, 6, 32, 32];
         }
+
+        let [offsetX, offsetY, width, height] = hitbox;
+        if (frame === 'stand-0.png') {
+            offsetX -= this.direction === this.DIRECTION_LEFT ? 8 : 11;
+        } else if (frame === 'jump-0.png') {
+            offsetX -= this.direction === this.DIRECTION_LEFT ? 0 : 4;
+            offsetY -= 8;
+        }
+
+        const body = this.body;
+        if (this.collisionObject.bbox.width > 0) {
+            const candidate = new Rect({
+                left: body.x + (body.width - width) / 2,
+                top: body.y + body.height - height,
+                width: width,
+                height: height
+            });
+            if ((width > body.width || height > body.height) && !this.scene.isFreeOfStatics(candidate, this, true)) {
+                return;
+            }
+
+            const transform = body.transform;
+            this.x += transform.scaleX * (body.offset.x - transform.displayOriginX) - this.scaleX * (offsetX - this.displayOriginX);
+            this.y += transform.scaleY * (body.offset.y - transform.displayOriginY) - this.scaleY * (offsetY - this.displayOriginY);
+            body.x = candidate.left;
+            body.y = candidate.top;
+        }
+        body.setSize(width, height, false);
+        body.setOffset(offsetX, offsetY);
+        // if (this.texture.key == "tux" && this.frame.name == "skid-0.png") {
+        //     this.adjustBody(64, 63, 1, 14);
+        // } else if (this.anims.getName() == 'tux-stand') {
+        //     this.adjustBodyStanding();
+        // } else if (this.anims.getName() == 'tux-walk') {
+        //     let textureKey = this.anims.currentFrame.textureFrame;
+
+        //     switch (textureKey) {
+        //         case "walk-0.png":
+        //             this.adjustBody(52, 65, 7, 14);
+        //             break;
+        //         case "walk-1.png":
+        //             this.adjustBody(53, 66, 7, 12);
+        //             break;
+        //         case "walk-2.png":
+        //             this.adjustBody(53, 60, 7, 18);
+        //             break;
+        //         case "walk-3.png":
+        //             this.adjustBody(39, 63, 11, 15);
+        //             break;
+        //         case "walk-4.png":
+        //             this.adjustBody(47, 65, 10, 13);
+        //             break;
+        //         case "walk-5.png":
+        //             this.adjustBody(51, 65, 10, 13);
+        //             break;
+        //         case "walk-6.png":
+        //             this.adjustBody(50, 60, 10, 18);
+        //             break;
+        //         case "walk-7.png":
+        //             this.adjustBody(41, 64, 12, 15);
+        //             break;
+        //         default:
+        //             console.log("Error: invalid texture in tux-walk!");
+        //             break;
+        //     }
+        // } else if (this.anims.getName() == 'tux-run') {
+        //     let textureKey = this.anims.currentFrame.textureFrame;
+
+        //     if (this.direction == this.DIRECTION_RIGHT) {
+        //         switch (textureKey) {
+        //             case "run-0.png":
+        //             case "run-1.png":
+        //                 this.adjustBody(62, 64, 7, 12);
+        //                 break;
+        //             case "run-2.png":
+        //                 this.adjustBody(67, 61, 3, 15);
+        //                 break;
+        //             case "run-3.png":
+        //                 this.adjustBody(60, 58, 5, 18);
+        //                 break;
+        //             case "run-4.png":
+        //             case "run-5.png":
+        //                 this.adjustBody(60, 63, 5, 13);
+        //                 break;
+        //             case "run-6.png":
+        //                 this.adjustBody(66, 61, 3, 15);
+        //                 break;
+        //             case "run-7.png":
+        //                 this.adjustBody(60, 58, 5, 18);
+        //                 break;
+        //             default:
+        //                 console.log("Error: invalid texture in tux-run!");
+        //                 break;
+        //         }
+        //    }
+        // } else if (this.anims.getName() == 'tux-jump') {
+        //     let textureKey = this.anims.currentFrame.textureFrame;
+
+        //     if (this.direction == this.DIRECTION_RIGHT) {
+        //         switch (textureKey) {
+        //             case "jump-0.png":
+        //                 this.adjustBody(59, 70, 1, 0);
+        //                 break;
+        //             case "jump-1.png":
+        //             case "jump-2.png":
+        //                 this.adjustBody(62, 77, 1, 0);
+        //                 break;
+        //             default:
+        //                 console.log("Error: invalid texture in tux-jump!");
+        //         }
+
+        //     } else {
+
+        //     }
+        // } else if (this.anims.getName() == 'tux-fall') {
+        //     if (this.direction == this.DIRECTION_RIGHT) {
+        //         this.adjustBody(62, 77, 1, 0);
+        //     }
+        // } else if (this.anims.getName() == 'tux-kick') {
+        //     let textureKey = this.anims.currentFrame.textureFrame;
+
+        //     if (textureKey == "kick-0.png") {
+        //         if (this.direction == this.DIRECTION_RIGHT) {
+        //             this.adjustBody(42, 57, 10, 20);
+        //         } else {
+
+        //         }
+
+        //     } else if (textureKey == "kick-1.png") {
+        //         this.adjustBody(43, 46, 11, 31);
+        //     } else if (textureKey == "kick-2.png") {
+        //         this.adjustBody(50, 31, 8, 46);
+        //     } else if (textureKey == "kick-3.png") {
+        //         this.adjustBody(46, 36, 8, 41);
+        //     } else if (textureKey == "kick-4.png") {
+        //         this.adjustBody(46, 36, 8, 41);
+        //     }
+        // } else if (this.anims.getName() == 'tux-duck') {
+        //     let textureKey = this.anims.currentFrame.textureFrame;
+
+        //     if (textureKey == "duck-0.png") {
+        //         this.adjustBody(43, 57, 11, 20);
+        //     } else if (textureKey == "duck-1.png") {
+        //         this.adjustBody(43, 46, 11, 31);
+        //     } else if (textureKey == "duck-2.png") {
+        //         this.adjustBody(50, 31, 8, 46);
+        //     } else if (textureKey == "duck-3.png") {
+        //         this.adjustBody(46, 36, 8, 41);
+        //     } else if (textureKey == "duck-4.png") {
+        //         this.adjustBody(46, 36, 8, 41);
+        //     }
+        // }
     }
 
     forceUpdateSprites(sprites, time, delta) {
@@ -1339,7 +1505,7 @@ export class Tux extends MovingSprite {
         }
 
         /* fallen out of the level? */
-        if ((this.body.y > Sector.getCurrentSectorHeight()) && !this.ghostMode && !this.tempSafetyTimer > 0) {
+        if ((this.body.y > Sector.getCurrentSectorHeight()) && !this.ghostMode && !this.tempSafetyTimer.started()) {
             this.die();
         }
     }
@@ -1368,7 +1534,7 @@ export class Tux extends MovingSprite {
             return;
         }
 
-        if (!completely && (this.isIntentionallySafe || this.postDamageSafetyTimer > 0 || this.tempSafetyTimer > 0 || this.invincibleTimer > 0)) {
+        if (!completely && (this.isIntentionallySafe || this.postDamageSafetyTimer.started() || this.tempSafetyTimer.started() || this.invincibleTimer.started())) {
             return;
         }
 
@@ -1422,7 +1588,7 @@ export class Tux extends MovingSprite {
     }
 
     doDuck() {
-        if (this.ducked) {
+        if (this.duck) {
             return;
         } 
 
@@ -1430,15 +1596,30 @@ export class Tux extends MovingSprite {
             return;
         }
 
-        if (this.getVelocityY() != 0) {
+        if (this.sliding && this.scene.isFreeOfStatics(new Rect(this.getBbox().left, this.getBbox().top - 32,
+            this.getBbox().getRight(), this.getBbox().getBottom()))) {
             return;
         }
 
-        if (this.onGround()) {
+        if (!this.swimming && !this.water_jump && this.getVelocityY() != 0) {
+            return;
+        }
             
+        if (!this.onGround()) {
+            return;
+        }
+            
+        if (this.doesButtjump) {
+            return;
         }
 
-        this.ducked = true;
+        if (this.adjustHeight(this.DUCKED_TUX_HEIGHT)) {
+            this.duck = true;
+            this.growing = false;
+            this.unduckHurtTimer.stop();
+        } else {
+            // FIXME: what now?
+        }
     }
 
     onGround() {
@@ -1502,18 +1683,40 @@ export class Tux extends MovingSprite {
         return isonTopOfEnemy;
     }
 
-    doStandUp() {
-        if (!this.ducked) {
+    
+
+    doStandUp(forceStandup) {
+        if (forceStandup === undefined) {
+            forceStandup = true;
+        }
+
+        if (!this.duck || !this.isBig() || this.backflipping || this.stone) {
+            this.crawl = false;
             return;
         }
 
-        if (!this.isBig()) {
+        var bbox = this.getBbox();
+        var newHeight = this.swimming ? this.TUX_WIDTH : 64;
+        var newBbox = new Rect({ left: bbox.left, top: bbox.getBottom() - newHeight, width: bbox.getWidth(), height: newHeight });
+        if (!this.scene.isFreeOfMovingStatics(newBbox, this, true) && !forceStandup)
+        {
+            this.crawl = true;
             return;
         }
 
-        this.adjustBodyStanding();
-        this.ducked = false;
-        this.hasPlayedDuck = false;
+        if (this.adjustHeight(newHeight)) {
+            this.duck = false;
+            this.crawl = false;
+            this.unduckHurtTimer.stop();
+        } else if (forceStandup) {
+            // if timer is not already running, start it.
+            if (this.unduckHurtTimer.getPeriod() == 0) {
+                this.unduckHurtTimer.start(this.UNDUCK_HURT_TIME);
+            }
+            else if (this.unduckHurtTimer.check()) {
+                this.kill(false);
+            }
+        }
     }
 
     handleInput(delta) {
@@ -1527,10 +1730,10 @@ export class Tux extends MovingSprite {
 
         if (!this.hasMoved && (this.getKeyController().hold("left") || this.getKeyController().hold("right"))) {
             this.hasMoved = true;
-            this.tagTimer = 1000;
+            this.tagTimer.start(1000);
         }
 
-        if (this.ghost_mode) {
+        if (this.ghostMode) {
             this.handleInputGhost();
             return;
         }
@@ -1544,8 +1747,7 @@ export class Tux extends MovingSprite {
         }
         if (this.swimming) {
             this.handleInputSwimming();
-        }
-        else {
+        } else {
             if (this.waterJump) {
                 this.swim(0, 0, 0);
             }
@@ -1616,9 +1818,9 @@ export class Tux extends MovingSprite {
         }
 
         /* Turn to Stone */
-        if (this.getKeyController().hold("down") && !this.doesButtjump && this.coyoteTimer > 0 && !this.swimming && (Math.abs(this.getVelocityX()) > 150) && this.getBonus() == this.BONUS_EARTH && !this.growing) {
-            this.gravityModifier = 1.0; // Undo jump_early_apex
-            this.adjust_height(this.TUX_WIDTH);
+        if (this.getKeyController().hold("down") && !this.doesButtjump && this.coyoteTimer.started() && !this.swimming && (Math.abs(this.getVelocityX()) > 150) && this.getBonus() == this.BONUS_EARTH && !this.growing) {
+            this.setGravityModifier(1.0); // Undo jump_early_apex
+            this.adjustHeight(this.TUX_WIDTH);
             this.stone = true;
             this.swimming = false;
             this.sliding = false;
@@ -1629,13 +1831,11 @@ export class Tux extends MovingSprite {
 
         if (this.stone)
             this.applyFriction();
-
         /* Duck or Standup! */
         if (((this.getKeyController().pressed("down") && !this.growing && !this.stone) || ((this.duck || this.wantsButtjump || this.crawl) && this.getKeyController().hold("down"))) &&
             !this.swimming && !this.sliding && !this.stone && !this.growing) {
             this.doDuck();
-        }
-        else if (!this.sliding && !this.growing) {
+        } else if (!this.sliding && !this.growing) {
             this.doStandUp(false);
         }
 
@@ -1662,7 +1862,7 @@ export class Tux extends MovingSprite {
                     } else {
                         dest_.setBottom(this.getBbox().getBottom() + 2);
                     }
-                    dest_.top = dest_.get_bottom() - grabbedBbox.getHeight();
+                    dest_.top = dest_.getBottom() - grabbedBbox.getHeight();
 
                     if (this.direction == this.DIRECTION_LEFT) {
                         dest_.setRight(this.getBbox().left - 1);
@@ -1679,14 +1879,11 @@ export class Tux extends MovingSprite {
                     movingObject.y = dest_.top;
                     if (this.getKeyController.hold("up")) {
                         this.grabbedObject.ungrab(this, this.DIRECTION_UP);
-                    }
-                    else if (this.getKeyController.hold("down")) {
+                    } else if (this.getKeyController.hold("down")) {
                         this.grabbedObject.ungrab(this, this.DIRECTION_DOWN);
-                    }
-                    else if (this.swimming || this.waterJump) {
+                    } else if (this.swimming || this.waterJump) {
                         this.grabbedObject.ungrab(this, Math.abs(this.swimmingAngle) <= Math.PI / 2 ? this.DIRECTION_RIGHT : this.DIRECTION_LEFT);
-                    }
-                    else {
+                    } else {
                         this.grabbedObject.ungrab(this, this.direction);
                     }
                     //movingObject.del_remove_listener(this.grabbedObjectRemoveListener.get());
@@ -1694,6 +1891,27 @@ export class Tux extends MovingSprite {
                     this.releasedObject = true;
                 }
             }
+        }   
+
+        if (!this.getKeyController().hold("action") && this.releasedObject) {
+            this.releasedObject = false;
+        }
+
+        /* stop backflipping at will */
+        if (this.backflipping && (!this.getKeyController().hold("jump") && !this.backflipTimer.started())) {
+            this.stopBackflipping();
+        }
+
+        if (this.sliding) {
+            this.adjustHeight(this.DUCKED_TUX_HEIGHT);
+            this.slide();
+        } else if (!this.sliding && (this.coyoteTimer.started()) && !(this.skiddingTimer.started()) &&
+            (this.floorNormal.y != 0 || (this.getKeyController().hold("left") || this.getKeyController().hold("right")))
+            && this.getKeyController().pressed("down") && Math.abs(this.getVelocityX()) > 1.0 &&
+                this.getBonus() != PlayerBonus.BONUS_EARTH) {
+            this.sidewaysPush(this.direction == this.DIRECTION_LEFT ? -100.0 : 100.0);
+            this.adjustHeight(this.DUCKED_TUX_HEIGHT);
+            this.slide();
         }
     }
 
@@ -1734,7 +1952,7 @@ export class Tux extends MovingSprite {
         var vx = this.getVelocityX();
         var vy = this.getVelocityY();
 
-        if (this.m_swimming && !this.m_water_jump) {
+        if (this.swimming && !this.waterJump) {
             if (isAngDefined && Math.abs(delta) < 0.01)
                 this.swimmingAngle = pointedAngle;
 
@@ -1818,12 +2036,12 @@ export class Tux extends MovingSprite {
     }
 
     handleInputClimbing(delta) {
-        if (this.climbingPressedTimer > 0) {
-            this.climbingPressedTimer -= delta;
+        if (this.climbingPressedTimer.started()) {
+            this.climbingPressedTimer.update(time, delta);
         }
 
         //We did not get hurt!
-        if (this.cannotPeformActionTimer <= 0) {
+        if (this.cannotPeformActionTimer.check()) {
             if (!this.isClimbing) {
                 if (this.wantsToClimb()) {
                     this.startClimbing();
@@ -1845,7 +2063,7 @@ export class Tux extends MovingSprite {
     }
 
     wantsToClimb() {
-        return this.keyPressClimbing() && this.isInClimbingFence() && this.climbingPressedTimer <= 0;
+        return this.keyPressClimbing() && this.isInClimbingFence() && this.climbingPressedTimer.check();
     }
 
     startClimbing() {
@@ -1853,15 +2071,15 @@ export class Tux extends MovingSprite {
         this.body.velocity.x = 0;
         this.body.velocity.y = 0;
         this.body.setAllowGravity(false);
-        this.climbingPressedTimer = this.CLIMBING_PRESSED_TIME;
+        this.climbingPressedTimer.start(this.CLIMBING_PRESSED_TIME);
     }
 
     wantsToLetGoOfClimbing() {
-        return this.keyPressClimbing() && this.climbingPressedTimer <= 0;
+        return this.keyPressClimbing() && this.climbingPressedTimer.check();
     }
 
     letGoOfClimbing() {
-        this.climbingPressedTimer = this.CLIMBING_PRESSED_TIME * 2;
+        this.climbingPressedTimer.start(this.CLIMBING_PRESSED_TIME * 2);
         this.isClimbing = false;
         this.body.setAllowGravity(true);
     }
@@ -1871,7 +2089,7 @@ export class Tux extends MovingSprite {
     }
 
     jumpWhenHanging() {
-        this.climbingPressedTimer = this.CLIMBING_PRESSED_TIME;
+        this.climbingPressedTimer.start(this.CLIMBING_PRESSED_TIME);
         this.body.setAllowGravity(true);
         this.isClimbing = false;
         this.doJump(-550);
@@ -1966,14 +2184,14 @@ export class Tux extends MovingSprite {
     handleHorizontalInput() {
         let vx = this.getVelocityX();
         let vy = this.getVelocityY();
-        let ax = this.getAccelerationX();
+        let ax = 0;
         let ay = this.getAccelerationY();
 
         let controller = this.getKeyController();
 
         this.directionSign = 0;
 
-        if (!this.ducked || vy != 0) {
+        if (!this.duck || vy != 0) {
             if (controller.hold('left') && !controller.hold('right')) {
                 this.oldDirection = this.direction;
                 this.direction = this.DIRECTION_LEFT;
@@ -1989,77 +2207,105 @@ export class Tux extends MovingSprite {
             }
         }
 
-        //if (this.grabbedObject != null && this.grabbedObject.isHampering()) {
+        // player on slope -> duck? start sliding.
+        if (this.getKeyController().hold("down") && this.onGround() && this.floorNormal.y != 0) {
+            if (this.getBonus() == PlayerBonus.BONUS_EARTH) {
+                this.stone = true;
+                this.doesButtjump = false;
+            }
 
-        //} else
+            this.sliding = true;
+            // silly nonsense; tuxs "unslides" back into tall tux if he's large and his
+            // action 'clips' through the ground. Don't blame me, i hate this file.
+            if (this.isBig())
+                this.duck = true;
+        }
 
-        // GOOD FOR JUMP!! falling
-        if (this.directionSign == 0 && vy == 0) {
-            if (Math.abs(vx) > 80) {
-                if (vx < 0) {
-                    ax += 5;
-                    vx += 5;
-                } else if (vx > 0) {
-                    ax -= 5;
-                    vx -= 5;
-                }
+        if (this.crawl && this.onGround() && Math.abs(this.getVelocityX()) < this.WALK_SPEED)
+        {
+            if (this.getKeyController().hold('left') && !this.getKeyController().hold('right')) {
+                vx = -this.WALK_SPEED;
+                this.direction = this.DIRECTION_LEFT;
+            } else if (this.getKeyController().hold('right') && !this.getKeyController().hold('left')) {
+                vx = this.WALK_SPEED;
+                this.direction = this.DIRECTION_RIGHT;
             } else {
-                ax = 0;
                 vx = 0;
             }
-        } else if (vx * this.directionSign < this.MAX_WALK_XM) {
+        }
+
+        // do not run if we're holding something which slows us down
+        if (this.grabbedObject && this.grabbedObject.isHampering()) {
             ax = this.directionSign * this.WALK_ACCELERATION_X;
+            // limit speed
+            if (vx >= this.MAX_WALK_XM && this.directionSign > 0) {
+                ax = Math.min(ax, -this.OVERSPEED_DECELERATION);
+            } else if (vx <= -this.MAX_WALK_XM && this.directionSign < 0) {
+                ax = Math.max(ax, this.OVERSPEED_DECELERATION);
+            }
         } else {
-            ax = this.directionSign * this.RUN_ACCELERATION_X;
+            if (vx * this.directionSign < this.MAX_WALK_XM) {
+                ax = this.directionSign * this.WALK_ACCELERATION_X;
+            } else {
+                ax = this.directionSign * this.RUN_ACCELERATION_X;
+            }
+            // limit speed
+            if (vx >= this.MAX_RUN_XM + this.BONUS_RUN_XM * ((this.getBonus() == PlayerBonus.BONUS_AIR) ? 1 : 0)) {
+                ax = Math.min(ax, -this.OVERSPEED_DECELERATION);
+            } else if (vx <= -this.MAX_RUN_XM - this.BONUS_RUN_XM * ((this.getBonus() == PlayerBonus.BONUS_AIR) ? 1 : 0)) {
+                ax = Math.max(ax, this.OVERSPEED_DECELERATION);
+            }
         }
-        //tot hier: 
 
-        //// limit speed
-        //if (vx >= MAX_RUN_XM + BONUS_RUN_XM * ((m_player_status.bonus[get_id()] == AIR_BONUS) ? 1 : 0)) {
-        //    ax = std:: min(ax, -OVERSPEED_DECELERATION);
-        //} else if (vx <= -MAX_RUN_XM - BONUS_RUN_XM * ((m_player_status.bonus[get_id()] == AIR_BONUS) ? 1 : 0)) {
-        //    ax = std:: max(ax, OVERSPEED_DECELERATION);
-        //}
-
-        if (vx >= this.MAX_RUN_XM && this.directionSign > 0) {
-            vx = this.MAX_RUN_XM;
-            ax = 0;
-        } else if (vx <= -this.MAX_RUN_XM && this.directionSign < 0) {
-            vx = -this.MAX_RUN_XM;
-            ax = 0;
-        }
-        //////
-
-
+        // we can reach WALK_SPEED without any acceleration
         if (this.directionSign != 0 && Math.abs(vx) < this.WALK_SPEED) {
             vx = this.directionSign * this.WALK_SPEED;
         }
 
-        if ((vx < 0 && controller.hold('right') && !controller.hold('left')) || (vx > 0 && controller.hold('left') && !controller.hold('right'))) {
+        //Check speedlimit.
+        if (this.speedlimit > 0 && vx * this.directionSign >= this.speedlimit) {
+            vx = this.directionSign * this.speedlimit;
+            ax = 0;
+        }
+
+        // changing directions?
+        if ((vx < 0 && this.directionSign > 0) || (vx > 0 && this.directionSign < 0)) {
             if (this.onGround()) {
-                if (Math.abs(vx) > this.SKID_XM && this.skiddingTimer <= 0) { //use time, delta update function!
-                    this.skiddingTimer = this.SKID_TIME;
+                // let's skid!
+                if (Math.abs(vx) > this.SKID_XM && !this.skiddingTimer.started()) {
+                    this.skiddingTimer.start(this.SKID_TIME);
+                    this.scene.sound.play("skid");
+                    // dust some particles
+                    // Sector:: get().add < Particles > (
+                    //     Vector(m_dir == Direction:: LEFT ? m_col.m_bbox.get_right() : m_col.m_bbox.get_left(), m_col.m_bbox.get_bottom()),
+                    //     m_dir == Direction:: LEFT ? 50 : -70, m_dir == Direction:: LEFT ? 70 : -50, 260.0f, 280.0f,
+                    //         Vector(0, 300), 3, Color(.4f, .4f, .4f), 3, .8f, LAYER_OBJECTS + 1);
 
                     ax *= 2.5;
                 } else {
                     ax *= 2;
                 }
-            } else {
-                ax *= 2;
+            }
+            else {
+                // give Tux tighter air control
+                ax *= 2.;
             }
         }
 
-        if (this.onIce) {
-            ax *= this.ICE_ACCELERATION_MULTIPLIER;  
+        if (this.onIce && this.onGround()) {
+            ax *= this.ICE_ACCELERATION_MULTIPLIER;
         }
 
-        this.setVelocityX(vx);
-        this.setVelocityY(vy);
-        this.setAccelerationX(ax);
-        this.setAccelerationY(ay);
+        if (this.getCollisionObject().getPressure().x != 0.0 || this.getCollisionObject().getPressure().y != 0.0) {
+            vx = 0.0; vy = 0.0;
+            ax = 0.0; ay = 0.0;
+        }
 
-        if (this.directionSign == 0)
-        {
+        this.setVelocity(vx, vy);
+        this.setAcceleration(ax, ay);
+
+        // we get slower when not pressing any keys
+        if (this.directionSign == 0) {
             this.applyFriction();
         }
     }
@@ -2068,57 +2314,8 @@ export class Tux extends MovingSprite {
         return this.x >= sector.sectorWidth - 32;
     }
 
-    stayInStaticsIfNeeded() {
-        var tileBelowX = this.body.x;
-        var tileBelowY = this.body.bottom;
-
-        if ((!this.scene.isFreeOfMovingStatics(tileBelowX, tileBelowY) ||
-            !Level.isFreeOfObjects(tileBelowX, tileBelowY, this.scene))// &&
-            /*Level.isInClimbingFence(this, this.scene)*/) {
-            this.body.setVelocityY(Math.min(Math.ceil(this.body.velocity.y), 0));
-            this.body.y -= this.body.bottom % 32;
-        }
-    }
-
-    fallIfMightAlmostFallOverEdge() {
-        var halfX = this.direction == this.DIRECTION_RIGHT ? this.body.width / 2 : -this.body.width / 2;
-        var halfY = this.body.height / 2;
-        var overEdge = this.body.x % 32;
-        var tileBelowX = this.body.x + halfX;
-        var tileBelowY = this.body.bottom - 10;
-
-        if (this.forceDrawWalking > 0 && !this.jumping) {
-            this.setVelocityX(this.fallingDirection * this.WALK_SPEED);
-            this.playAnimation("tux-walk");
-        }
-
-        if (this.forceDrawWalking <= 0 && this.falling) {
-            if (overEdge > 16 &&
-                this.scene.isFreeOfMovingStatics(tileBelowX, tileBelowY + 32) &&
-                !this.scene.isFreeOfMovingStatics(tileBelowX - 32, tileBelowY + 32) &&
-                Level.isFreeOfObjects(tileBelowX, tileBelowY+32, this.scene) &&
-                !Level.isFreeOfObjects(tileBelowX-32, tileBelowY+32, this.scene) &&
-                !this.isSkidding() && Math.abs(this.getVelocityX()) <= this.WALK_SPEED) {
-
-                this.forceDrawWalking = 300;
-                this.fallingDirection = this.DIRECTION_RIGHT;
-                this.setVelocityX(this.WALK_SPEED);
-            } else if (overEdge < 16 &&
-                this.scene.isFreeOfMovingStatics(tileBelowX, tileBelowY + 32) && 
-                !this.scene.isFreeOfMovingStatics(tileBelowX + 32, tileBelowY + 32) &&
-                Level.isFreeOfObjects(tileBelowX, tileBelowY + 32, this.scene) &&
-                !Level.isFreeOfObjects(tileBelowX+32, tileBelowY+32, this.scene) &&
-                !this.isSkidding() && Math.abs(this.getVelocityX()) <= this.WALK_SPEED) {
-
-                this.forceDrawWalking = 300;
-                this.fallingDirection = this.DIRECTION_LEFT;
-                this.setVelocityX(-this.WALK_SPEED);
-            }
-        }
-    }
-
     isSkidding() {
-        return this.skiddingTimer > 0;
+        return this.skiddingTimer.started();
     }
 
     applyFriction() {
@@ -2138,7 +2335,7 @@ export class Tux extends MovingSprite {
 
     makeInvincible() {
         this.invincible = true;
-        this.invincibleTimer = this.INVINCIBLE_TIME;
+        this.invincibleTimer.start(this.INVINCIBLE_TIME);
     }
 
     onIce() {
@@ -2154,9 +2351,9 @@ export class Tux extends MovingSprite {
     }
 
     handleVerticalInput() {
-        if (this.getKeyController().pressed("jump")) this.jumpButtonTimer = this.JUMP_GRACE_TIME;
-        if (this.getKeyController().hold("jump") && this.jumpButtonTimer > 0 && (this.canJump || this.coyoteTimer > 0)) {
-            this.jumpButtonTimer = 0;
+        if (this.getKeyController().pressed("jump")) this.jumpButtonTimer.start(this.JUMP_GRACE_TIME);
+        if (this.getKeyController().hold("jump") && this.jumpButtonTimer.started() && (this.canJump || this.coyoteTimer.started())) {
+            this.jumpButtonTimer.stop();
             if (this.duck && !this.sliding) {
                 // when running, only jump a little bit; else do a backflip
                 if ((this.getVelocityX() != 0) ||
@@ -2178,7 +2375,7 @@ export class Tux extends MovingSprite {
                 }
             }
             //Stop the coyote timer only after calling do_jump, because do_jump also checks for the timer
-            this.coyoteTimer = 0;
+            this.coyoteTimer.stop();
             // airflower glide only when holding jump key
         } else if (this.getKeyController().hold("jump") && this.getBonus() == PlayerBonus.BONUS_AIR && this.getVelocityY() > this.MAX_GLIDE_YM) {
             // glide stops if buttjump is initiated
@@ -2214,7 +2411,7 @@ export class Tux extends MovingSprite {
                 this.buttjumpTimer.start(BUTTJUMP_WAIT_TIME);
             }
             this.wantsButtjump = true;
-            if (this.buttjumpTimer <= 0) {
+            if (this.buttjumpTimer.check()) {
                 this.doesButtjump = true;
             }
             if (this.doesButtjump) {
@@ -2247,7 +2444,7 @@ export class Tux extends MovingSprite {
     doJump(yspeed) {
         if (!this.canWalljump && !this.onGround() && this.coyoteTimer <= 0) { return; }
 
-        super.restoreGravityY();
+        this.restoreGravityY();
 
         if (this.canWalljump || this.getVelocityY() > yspeed) {
             this.setVelocityY(yspeed * (this.sliding ? 0.75 : 1.));
@@ -2263,6 +2460,7 @@ export class Tux extends MovingSprite {
         if (!this.jumpEarlyApex) {
             this.jumpEarlyApex = true;
             this.setGravityModifier(this.JUMP_EARLY_APEX_FACTOR);
+            this.restoreGravityY();
         }
     }
 
@@ -2270,34 +2468,47 @@ export class Tux extends MovingSprite {
         if (this.jumpEarlyApex) {
             this.jumpEarlyApex = false;
             this.setGravityModifier(1.0);
+            this.restoreGravityY();
         }
     }
 
     draw(time, delta) {
         if (this.killed) {
-
             return;
         } 
 
         var animationPrefix = this.getAnimationPrefix();
 
+        this.flipX = (this.direction == this.DIRECTION_RIGHT ? false : true);
+
         if (this.isDying) {
-            this.drawDying();
+            this.playAnimation(animationPrefix + "gameover");;
         } else if (this.unControllable !== undefined && this.unControllable) {
-            this.drawShakenUncontrollable();
-        } else if (this.stone) {
-            this.drawStone();
-        } else if (this.isClimbing) {
-            if (this.getVelocityX() == 0 && this.getVelocityY() == 0) {
-                this.drawClimingHanging();
-            } else {
-                this.drawClimbing();
+            this.playAnimation(animationPrefix + "pushback-hurt");
+        } else if (this.growing) {
+            var anim = "grow";
+            if (m_swimming || m_water_jump) {
+                anim = "swimgrow";
+            } else if (this.sliding) {
+                anim = "slidegrow";
+            } else if (this.climbing) {
+                anim = "climbgrow";
             }
+
+            this.playAnimation(animationPrefix + anim, true);
+        } else if (this.stone) {
+            this.playAnimation("earth-stone");
+        } else if (this.climbing) {
+            this.playAnimation(animationPrefix + "climb");
+
+            // Avoid flickering briefly after growing on ladder
+            if ((this.getVelocityX() == 0) && (this.getVelocityY() == 0))
+                this.anims.pause();
         } else if (this.backflipping) {
-            this.drawBackFlipping();
+            this.playAnimation(animationPrefix + "backflip");
         } else if (this.sliding) {
             if (this.jumping || this.isSlidejumpFalling) {
-                this.drawSlideJump();
+                this.playAnimation(animationPrefix + "slidejump");
             } else {
                 let wasGrowingBefore = (this.getCurrentAnimationKey() ?? "")?.substr(0, 9) == "slidegrow";
                 this.anims.play(animationPrefix + "slide", true);
@@ -2306,6 +2517,8 @@ export class Tux extends MovingSprite {
                     this.wasCrawlingBeforeSlide = false;
                 }
             }
+        } else if (this.duck && this.isBig() && !this.swimming && !this.crawl && !this.stone) {
+            this.anims.play(animationPrefix + "duck");
         } else if (this.crawl) {
             if (this.onGround()) {
                 this.anims.play(animationPrefix + "crawl", true);
@@ -2329,23 +2542,21 @@ export class Tux extends MovingSprite {
             }
         } else if ((this.getKeyController().hold("left") || this.getKeyController().hold("right")) && this.canWalljump) {
             this.anims.play(animationPrefix + "walljump", 1);
-        } else if (!this.onGround() || this.fallMode != this.ON_GROUND) {
-            if (this.getVelocityX() != 0 || this.fallMode != this.ON_GROUND) {
-                if (this.swimming || this.waterJump) {
-                    if (new Phaser.Math.Vector2(this.getVelocity()).length() < 50.)
-                        this.anims.play(animationPrefix + "float", true);
-                    else if (this.waterJump)
-                        this.anims.play(animationPrefix + "swimjump", true);
-                    else if (this.swimBoosting)
-                        this.anims.play(animationPrefix + "boost", true);
-                    else
-                        this.anims.play(animationPrefix + "swim", true);
-                } else {
-                    if (this.getVelocityY() > 0)
-                        this.anims.play(animationPrefix + "fall", true);
-                    else if (this.getVelocityY() <= 0)
-                        this.anims.play(animationPrefix + "jump", true);
-                }
+        } else if (!this.onGround()) {
+            if (this.swimming || this.waterJump) {
+                if (new Phaser.Math.Vector2(this.getVelocityX(), this.getVelocityY()).length() < 50.)
+                    this.anims.play(animationPrefix + "float", true);
+                else if (this.waterJump)
+                    this.anims.play(animationPrefix + "swimjump", true);
+                else if (this.swimBoosting)
+                    this.anims.play(animationPrefix + "boost", true);
+                else
+                    this.anims.play(animationPrefix + "swim", true);
+            } else {
+                if (this.getVelocityY() >= 0)
+                    this.anims.play(animationPrefix + "fall", true);
+                else if (this.getCurrentAnimationKey() !== animationPrefix + "jump")
+                    this.anims.play(animationPrefix + "jump", true);
             }
         } else {
             if (Math.abs(this.getVelocityX()) < 1) {
@@ -2360,7 +2571,7 @@ export class Tux extends MovingSprite {
 
                 if (isNotIdle || (this.shouldFancyIdle && !this.fancyIdleActive) || this.resetAction) {
                     this.idleStage = 0;
-                    this.idleTimer = this.TIME_UNTIL_IDLE;
+                    this.idleTimer.start(this.TIME_UNTIL_IDLE);
                     this.anims.play(animationPrefix + (this.IDLE_STAGES[this.idleStage]), this.LOOPS_CONTINUED);
 
                     if (!this.shouldFancyIdle) {
@@ -2382,8 +2593,7 @@ export class Tux extends MovingSprite {
                             this.idleStage = this.IDLE_STAGES.length - 1;
                             this.anims.play(animationPrefix + (this.IDLE_STAGES[this.idleStage]));
                             //this.set_animation_loops(-1);
-                        }
-                        else
+                        } else
                             this.anims.play(animationPrefix + (this.IDLE_STAGES[this.idleStage]), 1);
                     }
                 } else {
@@ -2423,7 +2633,6 @@ export class Tux extends MovingSprite {
                 break;
             default:
                 this.setTint(0xffffff);
-
                 break;
         }
 
@@ -2496,27 +2705,15 @@ export class Tux extends MovingSprite {
     }
 
     drawFalling() {
-        //if (this.forceDrawWalking > 0) { return; }
-
-        this.flipDraw();
         this.setTexture("tux", "jump-0.png");
     }
 
     drawHurtFalling() {
-        this.flipDraw();
-
-        this.playAnimation("tux-pushback-hurt");
-    }
-
-    drawShakenUncontrollable() {
         this.playAnimation("tux-pushback-hurt");
     }
 
     drawJumping() {
         //if (this.forceDrawWalking > 0) { return; }
-
-        this.flipDraw();
-
         if (!this.hasPlayerJump) {
             this.playAnimationOnce("tux-jump");
             this.hasPlayerJump = true;
@@ -2563,7 +2760,6 @@ export class Tux extends MovingSprite {
 
         this.flipDraw();
         this.setTexture("tux", "skid-0.png");
-        this.adjustBodySkidding();
     }
 
     drawKicking() {
@@ -2576,19 +2772,13 @@ export class Tux extends MovingSprite {
     }
 
     drawWalking() {
-        this.flipDraw();
         this.playAnimation("tux-walk");
     }
 
     drawRunning() {
         if (this.forceDrawWalking > 0) { return; }
 
-        this.flipDraw();
         this.playAnimation("tux-run");
-    }
-
-    drawDying() {
-        this.playAnimation("tux-gameover");
     }
 
     bounce(enemy) {

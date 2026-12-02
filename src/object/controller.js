@@ -5,14 +5,18 @@ export var DefaultKeyBindings = [
     { "caption": "fire", "expl": "Fire", "defaultKey": Phaser.Input.Keyboard.KeyCodes.CTRL, "configurable": true },
     { "caption": "left", "expl": "Left", "defaultKey": Phaser.Input.Keyboard.KeyCodes.Q, "configurable": true },
     { "caption": "right", "expl": "Right", "defaultKey": Phaser.Input.Keyboard.KeyCodes.S, "configurable": true },
-    { "caption": "duck", "expl": "Duck;Down when Climbing", "defaultKey": Phaser.Input.Keyboard.KeyCodes.W, "configurable": true },
+    { "caption": "down", "expl": "Duck;Down when Climbing", "defaultKey": Phaser.Input.Keyboard.KeyCodes.W, "configurable": true },
     { "caption": "menu", "expl": "Menu", "defaultKey": Phaser.Input.Keyboard.KeyCodes.ESC, "configurable": false },
     { "caption": "pause", "expl": "Pause", "defaultKey": Phaser.Input.Keyboard.KeyCodes.P, "configurable": false },
     { "caption": "use", "expl": "Use;Interact;Grab for Climbing;Toggle Grab", "defaultKey": Phaser.Input.Keyboard.KeyCodes.E, "configurable": true },
     { "caption": "grab", "expl": "Grab Enemy;Grab for Climbing;Toggle Grab", "defaultKey": Phaser.Input.Keyboard.KeyCodes.G, "configurable": true },
     { "caption": "jumpalways", "expl": "Always Jump;Jump defaultKey", "defaultKey": Phaser.Input.Keyboard.KeyCodes.SPACE, "configurable": true },
+    { "caption": "peek-left", "expl": "Peek Left", "defaultKey": Phaser.Input.Keyboard.KeyCodes.H, "configurable": true },
+    { "caption": "peek-right", "expl": "Peek Right", "defaultKey": Phaser.Input.Keyboard.KeyCodes.J, "configurable": true },
+    { "caption": "peek-up", "expl": "Peek Up", "defaultKey": Phaser.Input.Keyboard.KeyCodes.U, "configurable": true },
+    { "caption": "peek-down", "expl": "Peek Down", "defaultKey": Phaser.Input.Keyboard.KeyCodes.B, "configurable": true },
     { "caption": "quicksave", "expl": "Quick Save", "defaultKey": Phaser.Input.Keyboard.KeyCodes.K, "configurable": false },
-    { "caption": "quickload", "expl": "Quick Load", "defaultKey": Phaser.Input.Keyboard.KeyCodes.L, "configurable": false },
+    { "caption": "quickload", "expl": "Quick Load", "defaultKey": Phaser.Input.Keyboard.KeyCodes.L, "configurable": false }
 ];
 
 export var PossibleKeys = [

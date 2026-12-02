@@ -31,6 +31,10 @@
         return this.height;
     }
 
+    setHeight(value) {
+        this.setBottom(this.top + value);
+    }
+
     getMiddle() {
         return new Phaser.Math.Vector2(this.left + this.width / 2, this.top / this.height / 2);
     }

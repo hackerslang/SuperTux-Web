@@ -1,5 +1,4 @@
-﻿import { AATriangle } from '../math/aatriangle.js';
-import { Rect } from '../math/rect.js';
+﻿import { EPSILON_COLLISION } from '../common/constants.js';
 
 export class Collision {
 
@@ -7,123 +6,146 @@ export class Collision {
 
     }
 
-    static makePlane(p1, p2, n, c) {
-        n = new Phaser.Math.Vector2(p2.y - p1.y, p1.x - p2.x);
-        c = - p2.dot(n);
-        var nval = n.length();
-        n /= nval;
-        c /= nval;
-
-        return { n, c };
-    }
-
     static rectangleCollidesWithAATriangle(constraints, rect, triangle, collisionObject) {
         if (!rect.overlaps(triangle.bbox)) {
             return false;
         }
+        let left = triangle.bbox.left;
+        let right = triangle.bbox.getRight();
+        let top = triangle.bbox.top;
+        let bottom = triangle.bbox.getBottom();
 
-        var normal = new Phaser.Math.Vector2(0, 0);
-        var c = 0.0;
-        var p1 = new Phaser.Math.Vector2(0, 0);
-        var area = new Rect();
-
-        var hitsRectangleBottom = false;
-
-        switch (triangle.dir & triangle.DEFORM_MASK) {
-            case 0:
-                    area.p1 = triangle.bbox.p1;
-                    area.p2 = triangle.bbox.p2;
-                    break;
-            case AATriangle.DEFORM_BOTTOM:
-                    area.p2 = new Vector(triangle.bbox.left, triangle.bbox.top + triangle.bbox.height / 2);
-                    area.p2 = triangle.bbox.p2;
-                    area.p1 = triangle.bbox.p1;
-                    area.p2 = new Vector(triangle.bbox.getRight(), triangle.bbox.top + triangle.bbox.height / 2);
-                    break;
-            case AATriangle.DEFORM_LEFT:
-                    area.p1 = triangle.bbox.p1;
-                    area.p2 = new Vector(triangle.bbox.left + triangle.bbox.width / 2, triangle.bbox.getBottom());
-                    break;
-            case AATriangle.DEFORM_RIGHT:
-                    area.p1 = new Vector(triangle.bbox.left + triangle.bbox.width / 2, triangle.bbox.top);
-                    area.p2 = triangle.bbox.p2;
-                    break;
-            default:
+        switch (triangle.direction & triangle.DEFORM_MASK) {
+            case triangle.DEFORM_BOTTOM:
+                top = (top + bottom) / 2;
+                break;
+            case triangle.DEFORM_TOP:
+                bottom = (top + bottom) / 2;
+                break;
+            case triangle.DEFORM_LEFT:
+                right = (left + right) / 2;
+                break;
+            case triangle.DEFORM_RIGHT:
+                left = (left + right) / 2;
                 break;
         }
 
-        var hasDownwardsEastCorner = false;
-        var hasDownwardsWestCorner = false;
-        
-        switch (triangle.dir & triangle.DIRECTION_MASK) {
-            case AATriangle.SOUTHWEST:
-                p1 = new Vector(rect.left, rect.getBottom());
-                ({ normal, c } = this.makePlane(area.p1, area.p2, normal, c));
+        let diagonal;
+        let linePoint;
+        let insideSign;
+
+        switch (triangle.direction & triangle.DIRECTION_MASK) {
+            case triangle.SOUTHWEST:
+                diagonal = { x: bottom - top, y: left - right };
+                linePoint = { x: left, y: top };
+                insideSign = -1;
                 break;
-            case AATriangle.NORTHEAST:
-                p1 = new Vector(rect.getRight(), rect.top);
-                ({ normal, c } = this.makePlane(area.p2, area.p1, normal, c));
-                hasDownwardsWestCorner = true;
+            case triangle.NORTHEAST:
+                diagonal = { x: bottom - top, y: left - right };
+                linePoint = { x: left, y: top };
+                insideSign = 1;
                 break;
-            case AATriangle.SOUTHEAST:
-                p1 = rect.p2;
-                ({ normal, c } = this.makePlane(new Vector(area.left, area.getBottom()), new Vector(area.getRicht(), area.top), normal, c));
+            case triangle.SOUTHEAST:
+                diagonal = { x: bottom - top, y: right - left };
+                linePoint = { x: right, y: top };
+                insideSign = 1;
                 break;
-            case AATriangle.NORTHWEST:
-                p1 = rect.p1;
-                ({ normal, c } = this.makePlane(new Vector(area.getRight(), area.top), new Vector(area.left, area.getBottom()), normal, c));
-                hasDownwardsEastCorner = true;
-                break;
-            default:
+            case triangle.NORTHWEST:
+                diagonal = { x: bottom - top, y: right - left };
+                linePoint = { x: right, y: top };
+                insideSign = -1;
                 break;
         }
-        //ok till here
-        var n_p1 = normal.dot(p1);
-        var depth = n_p1 - c;
 
-        if (depth < 0)
-            return {
-                hits: false,
-                constraints: constraints,
-                hitsRectangleBottom: hitsRectangleBottom
-            };
+        const diagonalLength = Math.hypot(diagonal.x, diagonal.y);
+        if (diagonalLength === 0) {
+            return false;
+        }
+        diagonal.x /= diagonalLength;
+        diagonal.y /= diagonalLength;
 
-        var outVector = normal.dot(depth + 0.2);
+        const lineOffset = linePoint.x * diagonal.x + linePoint.y * diagonal.y;
+        const box = [
+            { x: triangle.bbox.left, y: triangle.bbox.top },
+            { x: triangle.bbox.getRight(), y: triangle.bbox.top },
+            { x: triangle.bbox.getRight(), y: triangle.bbox.getBottom() },
+            { x: triangle.bbox.left, y: triangle.bbox.getBottom() }
+        ];
+        const vertices = [];
+        for (let i = 0; i < box.length; i++) {
+            const start = box[i];
+            const end = box[(i + 1) % box.length];
+            const startDistance = insideSign * (start.x * diagonal.x + start.y * diagonal.y - lineOffset);
+            const endDistance = insideSign * (end.x * diagonal.x + end.y * diagonal.y - lineOffset);
+            if (startDistance >= 0) {
+                vertices.push(start);
+            }
+            if ((startDistance < 0 && endDistance > 0) || (startDistance > 0 && endDistance < 0)) {
+                const fraction = startDistance / (startDistance - endDistance);
+                vertices.push({ x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction });
+            }
+        }
 
-        const RDELTA = 3;
-        
-        if (p1.x < area.left - RDELTA || p1.x > area.getRight() + RDELTA ||
-            p1.y < area.top - RDELTA || p1.y > area.getBottom() + RDELTA) {
-        } else {
-            if (outVector.x < 0) {
-                //hit right
-                constraints.constrainRight(rect.right + outVector.x);
-                constraints.hit.right = true;
-            } else {
-                //hit left
-                constraints.constrainLeft(rect.left + outVector.x);
-                constraints.hit.left = true;
+        const corners = [
+            { x: rect.left, y: rect.top },
+            { x: rect.getRight(), y: rect.top },
+            { x: rect.left, y: rect.getBottom() },
+            { x: rect.getRight(), y: rect.getBottom() }
+        ];
+        let closest = null;
+
+        for (const axis of [{ x: 1, y: 0 }, { x: 0, y: 1 }, diagonal]) {
+            const triangleProjections = vertices.map(point => point.x * axis.x + point.y * axis.y);
+            const rectProjections = corners.map(point => point.x * axis.x + point.y * axis.y);
+            const triangleMin = Math.min(...triangleProjections);
+            const triangleMax = Math.max(...triangleProjections);
+            const rectMin = Math.min(...rectProjections);
+            const rectMax = Math.max(...rectProjections);
+
+            if (rectMax < triangleMin || rectMin > triangleMax) {
+                return { hits: false, constraints: constraints, hitsRectangleBottom: false };
             }
 
-            if (outVector.y < 0) {
-                //hit bottom
-                constraints.constrainBottom(rect.bottom + outVector.y);
+            const negative = triangleMin - rectMax;
+            const positive = triangleMax - rectMin;
+            const sign = Math.abs(negative) <= Math.abs(positive) ? -1 : 1;
+            const distance = sign < 0 ? negative : positive;
+            if (closest === null || Math.abs(distance) < Math.abs(closest.distance)) {
+                closest = { axis: axis, distance: distance, sign: sign };
+            }
+        }
+
+        const normal = new Phaser.Math.Vector2(closest.axis.x * closest.sign, closest.axis.y * closest.sign);
+        const isDiagonal = closest.axis === diagonal;
+        const velocityY = collisionObject?.getVelocityY();
+        if (normal.y < 0 && velocityY < 0) {
+            return { hits: false, constraints: constraints, hitsRectangleBottom: false };
+        }
+
+        let hitsRectangleBottom = false;
+        if (isDiagonal || normal.y !== 0) {
+            const offsetY = isDiagonal ? closest.distance / closest.axis.y : closest.distance;
+            if (normal.y < 0) {
+                constraints.constrainBottom(rect.getBottom() + offsetY - EPSILON_COLLISION);
                 constraints.hit.bottom = true;
                 hitsRectangleBottom = true;
             } else {
-                //hit top
-                constraints.constrainTop(rect.top + outVector.y);
+                constraints.constrainTop(rect.top + offsetY + EPSILON_COLLISION);
                 constraints.hit.top = true;
             }
+        } else if (normal.x < 0) {
+            constraints.constrainRight(rect.getRight() + closest.distance - EPSILON_COLLISION);
+            constraints.hit.right = true;
+        } else {
+            constraints.constrainLeft(rect.left + closest.distance + EPSILON_COLLISION);
+            constraints.hit.left = true;
+        }
 
+        if (isDiagonal) {
             constraints.hit.slopeNormal = normal;
         }
 
-        return {
-            hits: true,
-            constraints: constraints,
-            hitsRectangleBottom: hitsRectangleBottom
-        };
+        return { hits: true, constraints: constraints, hitsRectangleBottom: hitsRectangleBottom };
     }
 
     static lineIntersectsLine(line1Start, line1End, line2Start, line2End) {

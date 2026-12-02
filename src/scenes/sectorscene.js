@@ -43,6 +43,7 @@ import { PowerUpContent } from '../object/blocks/bonusblock.js';
 import { Particle } from '../object/particles/sparkle.js';
 import { Bullet, BonusType } from '../object/bullet.js';
 import { Util } from '../common/util.js';
+import { TuxCamera } from '../object/ui/camera.js';
 
 export var currentSceneKey = "";
 
@@ -1504,6 +1505,8 @@ export class SectorScene extends Phaser.Scene {
         this.cameras.main.setBounds(0, 0, this.sector.sectorData.tilemaps[0].data[0].length * 32, (this.sector.sectorData.tilemaps[0].data.length - 3) * 32);
         this.cameras.main.startFollow(this.player, true);
         this.cameras.main.roundPixels = true;
+
+        this.tuxCamera = new TuxCamera({ camera: this.cameras.main, player: this.player });
     }
 
     loadAtlas() {
@@ -1641,6 +1644,10 @@ export class SectorScene extends Phaser.Scene {
             ignoreObject ? ignoreObject.getCollisionObject() : null,
             ignoreUnisolid,
             tiletype);
+    }
+
+    isFreeOfMovingStatics(rect, ignoreObject, ignoreUnisolid) {
+        return this.collisionSystem.isFreeOfMovingStatics(rect, ignoreObject, ignoreUnisolid);
     }
 
     static loadedAnimations = [];
@@ -1950,7 +1957,6 @@ export class SectorScene extends Phaser.Scene {
         if (this.interruptUpdate) { return; }
 
         this.player.update(time, delta);
-        this.player.draw(time, delta);
         this.healthBar.update(time, delta);
         
         this.validateCurrentSectorEnds();
@@ -1968,6 +1974,10 @@ export class SectorScene extends Phaser.Scene {
         this.forceUpdateSprites(this.bullets, time, delta);
 
         this.collisionSystem.update(time, delta);
+        // tux.draw must appear after collisionSystem.update to ensure its onGround state is updated before drawing
+        this.player.draw(time, delta);
+
+        this.tuxCamera.update(delta);
 
         this.updateCameraButtonsIfNeeded(time, delta);
         this.updatePowerups(time, delta);
@@ -2134,17 +2144,6 @@ export class SectorScene extends Phaser.Scene {
     createNewSectorScene(sector) {
         sector.makeCurrent();
         SectorSwapper.createNewSectorScene(this);
-    }
-
-    isFreeOfMovingStatics(x, y) {
-        for (var staticObject in this.staticObjects) {
-            if (staticObject.left <= x && staticObject.right >= x &&
-                staticObject.top <= y && staticObject.bottom >= y) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     forceUpdateSprites(sprites, time, delta) {
