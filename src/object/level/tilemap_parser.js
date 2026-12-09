@@ -125,6 +125,8 @@ export class TilemapParser {
                     spriteFactory.addHome(i, j);
                 } else if (currentTile.startsWith("bb-")) {
                     spriteFactory.addBonusBlock(i, j, currentTile);
+                } else if (currentTile == "b-iv") {
+                    spriteFactory.addInvisibleBlock(i, j);
                 } else if (currentTile == "br") {
                     spriteFactory.addBrick(i, j);
                 } else if (currentTile.startsWith("sntree")) {
@@ -264,6 +266,10 @@ class SpriteFactory {
 
     addBrick(i, j) {
         this.sectorScene.addBrick(i, j);
+    }
+
+    addInvisibleBlock(i, j) {
+        this.sectorScene.addInvisibleBlock(i, j);
     }
 
     createCollisionTile(i, j, key) {

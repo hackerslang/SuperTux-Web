@@ -1,4 +1,4 @@
-﻿import { BounceableBlock } from "./bounceableblock.js";
+import { Block } from "./block.js";
 import { Brick } from "./brick.js";
 import { FlowerType } from "../powerup/flower.js";
 import { Rect } from '../../math/rect.js';
@@ -33,7 +33,7 @@ export const BlockType = {
     HELL: 4
 };
 
-export class BonusBlock extends BounceableBlock {
+export class BonusBlock extends Block {
     constructor(config) {
         super(config);
         config.scene.physics.world.enable(this);

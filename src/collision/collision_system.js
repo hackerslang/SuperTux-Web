@@ -41,10 +41,6 @@ export class CollisionSystem {
 
             object.dest = new Rect(object.bbox);
             object.pressure = new Phaser.Math.Vector2(0, 0);
-            // Phaser has already advanced the player's body before the scene update.
-            if (!object.parent.isPlayer) {
-                object.dest.move(object.getMovement(delta));
-            }
         }
 
         var i = 0;
@@ -191,11 +187,10 @@ export class CollisionSystem {
         var infinity = Number.MAX_VALUE;
         var constraints = new Constraints();
         var movement = object.getMovement(this.delta);
-        var pressure = new Phaser.Math.Vector2(0, 0);
         var dest = new Rect(object.dest);
 
         for (var i = 0; i < 2; ++i) {
-            constraints = this.collisionStatic(object, dest, movement, pressure, constraints);
+            constraints = this.collisionStatic(object, dest, movement);
 
             if (!constraints.hasConstraints())
                 break;
@@ -207,26 +202,11 @@ export class CollisionSystem {
             object.parent.restoreGravityY();
         }
 
-        if (constraints.positionBottom < infinity) {
-            var height = constraints.height;
-
-            if (height < object.bbox.height) {
-                pressure.y += object.bbox.height - height;
-                object.pressure.y = pressure.y;
-            } else {
-                dest.bottom = constraints.positionBottom - EPSILON_COLLISION;
-                dest.top = dest.bottom - object.bbox.height;
-                if (object.parent.isPlayer && standing) {
-                    // The constraint came from a rectangle grown by EPSILON_COLLISION.
-                    // Place the Phaser body on the actual surface, not the grown edge.
-                    dest.top = constraints.positionBottom + EPSILON_COLLISION - object.bbox.height;
-                    object.parent.body.y = dest.top;
-                    object.dest.top = dest.top;
-                }
-            }
-        }
-
-        if (object.parent.isPlayer && constraints.hit.top && movement.y < 0) {
+        if (constraints.hit.bottom && standing && constraints.positionBottom < infinity) {
+            dest.top = constraints.positionBottom + EPSILON_COLLISION - object.bbox.height;
+            object.parent.body.y = dest.top;
+            object.dest.top = dest.top;
+        } else if (constraints.hit.top && movement.y < 0) {
             dest.top = constraints.positionTop - EPSILON_COLLISION;
             object.parent.body.y = dest.top;
             object.dest.top = dest.top;
@@ -243,29 +223,20 @@ export class CollisionSystem {
         constraints = new Constraints();
 
         for (var i = 0; i < 2; ++i) {
-            constraints = this.collisionStatic(object, dest, movement, pressure, constraints);
+            constraints = this.collisionStatic(object, dest, movement);
 
             if (!constraints.hasConstraints())
                 break;
         }
 
-        const width = constraints.width;
-
-        if (width < infinity) {
-            if (width + SHIFT_DELTA < object.bbox.width) {
-                pressure.x += object.bbox.width - width;
-                object.pressure.x = pressure.x;
-            } else {
-                var xmid = constraints.getXMidPoint();
-                dest.left = xmid - object.bbox.width / 2;
-                dest.right = xmid + object.bbox.width / 2;
-            }
-        } else if (constraints.positionRight < infinity) {
-            dest.right = constraints.positionRight - EPSILON_COLLISION;
-            dest.left = dest.right - object.bbox.width;
-        } else if (constraints.positionLeft > -infinity) {
-            dest.left = constraints.positionLeft + EPSILON_COLLISION;
-            dest.right = dest.left + object.bbox.width;
+        if (constraints.hit.right && constraints.positionRight < infinity) {
+            dest.left = constraints.positionRight + EPSILON_COLLISION - object.bbox.width;
+            object.parent.body.x = dest.left;
+            object.dest.left = dest.left;
+        } else if (constraints.hit.left && constraints.positionLeft > -infinity) {
+            dest.left = constraints.positionLeft - EPSILON_COLLISION;
+            object.parent.body.x = dest.left;
+            object.dest.left = dest.left;
         }
 
         if (constraints.hasConstraints()) {
@@ -275,28 +246,10 @@ export class CollisionSystem {
                 object.collisionSolid(constraints.hit);
         }
 
-        if (pressure.y > 0) {
-            constraints = new Constraints();
-
-            constraints = this.collisionStatic(constraints, movement, dest, object);
-
-            if (constraints.positionBottom < infinity) {
-                height = constraints.height;
-
-                if (height + SHIFT_DELTA < object.bbox.height) {
-                    var hit = new CollisionHit();
-
-                    hit.top = true;
-                    hit.bottom = true;
-                    hit.crush = pressure.x > 16;
-                    object.collisionSolid(hit);
-                }
-            }
-        }
     }
 
-    collisionStatic(object, dest, movement, constraints) {
-        constraints = this.collisionTileMap(movement, dest, object);
+    collisionStatic(object, dest, movement) {
+        const constraints = this.collisionTileMap(movement, dest, object);
         
         // Collision with other (static) objects.
         for (var i = 0; i != this.sectorScene.collisionObjects.length; ++i) {
@@ -374,20 +327,20 @@ export class CollisionSystem {
         if (!shiftout) {
             if (otherObject != null && !this.isNotUniSolid(otherObject)) {
                 if (movingObjectRect.getBottom() - objectMovement.y <= grownOtherObjectRect.top - (otherObject.getMovement(this.delta).y - 5)) {
-                    constraints.constrainBottom(grownOtherRect.top);
+                    constraints.constrainBottom(grownOtherObjectRect.top);
                     constraints.hit.bottom = true;
                 }
             } else if (otherObject != null && otherObject.getGroup() !== undefined && otherObject.getGroup() == CollisionGroup.COLGROUP_MOVING_STATIC
                 && movingObject != null && !this.isNotUniSolid(movingObject)) {
-                if (grownOtherObjectRect.top - otherObject.getMovement().y <= movingObjectRect.top -
+                if (grownOtherObjectRect.top - otherObject.getMovement(this.delta).y <= movingObjectRect.top -
                     (movingObject.getMovement(this.delta).y - 5)) {
-                    constraints.constrainTop(sprite.top);
+                    constraints.constrainTop(grownOtherObjectRect.getBottom());
                     constraints.hit.top = true;
                 }
             } else {
                 const verticalPenetration = Math.min(itop, ibottom);
                 const horizontalPenetration = Math.min(ileft, iright);
-                //ok till here
+                
                 if (verticalPenetration < horizontalPenetration) {
                     if (itop < ibottom) {
                         constraints.constrainBottom(grownOtherObjectRect.top);
@@ -466,7 +419,20 @@ export class CollisionSystem {
                         }
                     } else if (tile.isSlope()) {
                         const triangle = new AATriangle({ bbox: tileBbox, direction: tile.data });
-                        Collision.rectangleCollidesWithAATriangle(constraints, dest, triangle, object);
+                        const collision = Collision.rectangleCollidesWithAATriangle(constraints, dest, triangle, object);
+                        if (!collision.hitsRectangleBottom && object.parent.isPlayer &&
+                            object.parent.isOnGroundFlag && movement.y >= 0) {
+                            const probe = new Rect(dest);
+                            probe.height += EPSILON_COLLISION;
+                            const probeConstraints = new Constraints();
+                            const probeCollision = Collision.rectangleCollidesWithAATriangle(probeConstraints, probe, triangle, object);
+                            if (probeCollision.hitsRectangleBottom) {
+                                if (probeConstraints.positionBottom <= constraints.positionBottom) {
+                                    constraints.hit.slopeNormal = probeConstraints.hit.slopeNormal;
+                                }
+                                constraints.mergeConstraints(probeConstraints);
+                            }
+                        }
                     } else {
                         constraints.mergeConstraints(this.checkCollisions(movement, dest, tileBbox));
                     }

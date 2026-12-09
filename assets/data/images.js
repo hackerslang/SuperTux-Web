@@ -178,7 +178,7 @@
                 },
                 {
                     "name": "bonus-block-empty",
-                    "value": "block-empty",
+                    "value": "empty",
                 }
             ]
         },

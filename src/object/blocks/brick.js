@@ -1,7 +1,7 @@
-﻿import { BonusBlock } from "./bonusblock.js";
-import { BounceableBlock } from "./bounceableblock.js";
+import { BonusBlock } from "./bonusblock.js";
+import { Block } from "./block.js";
 
-export class Brick extends BounceableBlock {
+export class Brick extends Block {
     constructor(config) {
         super(config);
         config.scene.physics.world.enable(this);

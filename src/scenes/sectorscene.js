@@ -42,8 +42,11 @@ import { BouncyCoin } from '../object/powerup/bouncy_coin.js';
 import { PowerUpContent } from '../object/blocks/bonusblock.js';
 import { Particle } from '../object/particles/sparkle.js';
 import { Bullet, BonusType } from '../object/bullet.js';
+import { SecretArea } from '../object/secret_area.js';
 import { Util } from '../common/util.js';
 import { TuxCamera } from '../object/ui/camera.js';
+import { Alignment, BackGround } from '../object/background.js';
+import { InvisibleBlock } from '../object/blocks/invisibleblock.js';
 
 export var currentSceneKey = "";
 
@@ -196,8 +199,6 @@ export class SectorScene extends Phaser.Scene {
 
         // If launched with preloadOnly flag, remember it so we can sleep after create
         this._preloadOnly = data && data.preloadOnly;
-
-
     }
 
     createTitle() {
@@ -248,7 +249,7 @@ export class SectorScene extends Phaser.Scene {
         });
 
         // Background should be behind UI -> give it a low depth
-        const background = this.add.rectangle(0, 0, CANVAS_WIDTH * 2, CANVAS_HEIGHT * 2, 0x000000)
+        this.background = this.add.rectangle(0, 0, CANVAS_WIDTH * 2, CANVAS_HEIGHT * 2, 0x000000)
             .setOrigin(0, 0)
             .setDepth(0)          // low depth so UI is above it
             .setScrollFactor(0);
@@ -304,6 +305,11 @@ export class SectorScene extends Phaser.Scene {
         if (this.leanPlayer) {
             this.leanPlayer.destroy();
             this.leanPlayer = null;
+        }
+
+        if (this.background) {
+            this.background.destroy();
+            this.background = null;
         }
     }
 
@@ -396,7 +402,7 @@ export class SectorScene extends Phaser.Scene {
             this.preloadTilesets();
             this.preloadTileAttributes();
             this.loadCoinTiles();
-            this.loadBackgroundImage(this.sector.getBackgroundImage());
+            this.loadBackgroundImages(this.sector.getBackgrounds());
             this.generateKeyController();
 
             this.collisionSystem = new CollisionSystem({ sectorScene: this });
@@ -466,9 +472,16 @@ export class SectorScene extends Phaser.Scene {
             queuedUrls.add(url);
             this.load.json('tile-attributes:' + url, url);
         }
+        const hasIndustrialTiles = this.sector.getTileMaps().some(tileMap =>
+            tileMap.data.some(row => row.some(tile => typeof tile === 'string' && /^ind-\d+$/.test(tile)))
+        );
+        if (hasIndustrialTiles && !this.cache.json.exists('tile-attributes:industrial')) {
+            this.load.json('tile-attributes:industrial', './assets/tilemaps/industrial.json');
+        }
     }
 
     applyTileAttributes() {
+        this.sector.industrialTileMetadata = this.cache.json.get('tile-attributes:industrial');
         for (const { tileset, sectorLevel } of this.getCollisionTilesets()) {
             const url = this.getTileAttributesUrl(tileset, sectorLevel);
             const metadata = url && this.cache.json.get('tile-attributes:' + url);
@@ -509,7 +522,8 @@ export class SectorScene extends Phaser.Scene {
                 this.climbableTiles = [];
             }
 
-            this.createBackground();
+            this.createGradientBackground();
+            this.createBackgrounds();
             this.makeAnimations();
 
             this.parseAntarcticWater();
@@ -527,6 +541,7 @@ export class SectorScene extends Phaser.Scene {
 
             // Create collision groups (Phaser)
             this.addPlayer();
+            this.createSecretAreas();
 
             this.createCoinGroup();
 
@@ -725,6 +740,25 @@ export class SectorScene extends Phaser.Scene {
 
         // 2. Ensure camera rounds pixels on every frame
         //this.cameras.main.setRoundPixels(true);
+    }
+
+    createSecretAreas() {
+        this.sectorSecretsFound = 0;
+        const tileMaps = this.sector.getTileMaps();
+        this.secretAreas = (this.sector.sectorData.secretAreas || []).flatMap(config => {
+            if (![config.x, config.y, config.width, config.height].every(Number.isFinite) ||
+                config.width <= 0 || config.height <= 0) {
+                console.warn('Invalid secret area:', config);
+                return [];
+            }
+
+            const name = config['fade-tilemap'];
+            const layers = name ? this.tileLayers.filter((layer, index) => layer && tileMaps[index].name === name) : [];
+            if (name && layers.length === 0) {
+                console.warn('Secret area tilemap not found:', name);
+            }
+            return [new SecretArea(this, config, layers)];
+        });
     }
 
     addPlayer() {
@@ -1345,21 +1379,74 @@ export class SectorScene extends Phaser.Scene {
         this.staticObjects.push(platform);
     }
 
-    createBackground() {
-        var scale = this.sector.getBackgroundImageScale();
-        var backgroundImage = this.add.image(0, 0, this.makeBackgroundImageKey());
+    createBackgrounds() {
+        const backgrounds = this.sector.getBackgrounds() || [];
+        const alignments = {
+            left: Alignment.LEFT_ALIGNMENT,
+            right: Alignment.RIGHT_ALIGNMENT,
+            top: Alignment.TOP_ALIGNMENT,
+            bottom: Alignment.BOTTOM_ALIGNMENT
+        };
 
-        scale = scale !== undefined ? scale : 1;
+        for (const background of backgrounds) {
+            var backgroundObject = new BackGround({
+                color: 0xffffff,
+                alignment: alignments[background.alignment] ?? Alignment.NO_ALIGNMENT,
+                scrollSpeed: background.scrollspeedx,
+                speed: background.speed,
+                imageTop: background.imagetop,
+                image: background.image,
+                imageBottom: background.imagebottom,
+                depth: background.zpos ?? background['z-pos'],
+                scene: this
+            });
 
-        backgroundImage.setOrigin(0, 0);
-        backgroundImage.scrollFactorX = 0;
-        backgroundImage.scrollFactorY = 0;
-        backgroundImage.setScale(scale);
+            this.addBackground(backgroundObject);
+        }
+    }
+
+    createGradientBackground() {
+        const gradient = this.sector.sectorData.gradient;
+        if (!gradient) {
+            return;
+        }
+
+        const key = 'gradient-' + Phaser.Utils.String.UUID();
+        const texture = this.textures.createCanvas(key, 1, 256);
+        const context = texture.getContext();
+        const fill = context.createLinearGradient(0, 0, 0, 256);
+        fill.addColorStop(0, '#' + Number(gradient.topcolor).toString(16).padStart(6, '0'));
+        fill.addColorStop(1, '#' + Number(gradient.bottomcolor).toString(16).padStart(6, '0'));
+        context.fillStyle = fill;
+        context.fillRect(0, 0, 1, 256);
+        texture.refresh();
+
+        const background = this.add.image(0, 0, key)
+            .setOrigin(0, 0)
+            .setScrollFactor(0)
+            .setDepth(Number.NEGATIVE_INFINITY);
+        const resize = size => background.setDisplaySize(size.width, size.height);
+        resize(this.scale.gameSize);
+        this.scale.on('resize', resize);
+        this.events.once('shutdown', () => {
+            this.scale.off('resize', resize);
+            background.destroy();
+            this.textures.remove(key);
+        });
     }
 
     createBackgroundObject(i, j, offsetX, offsetY, objectType) {
         let bg = this.add.sprite(i * 32 + offsetX, j * 32 + offsetY, objectType);
     }
+
+    addBackground(backgroundObject) {
+        if (this.backgrounds === undefined) {
+            this.backgrounds = [];
+        }
+
+        this.backgrounds.push(backgroundObject);
+    }
+
 
     addHome(i, j) {
         var foreground = this.add.sprite(i * 32 + 100, j * 32 - 65, 'igloo_fg');
@@ -1485,12 +1572,24 @@ export class SectorScene extends Phaser.Scene {
         }
     }
 
-    loadBackgroundImage(backgroundImage,) {
-        var background = this.preloadImage(this.makeBackgroundImageKey(), backgroundImage);
+    loadBackgroundImages(backgroundImages) {
+        const queued = new Set();
+        for (const background of backgroundImages || []) {
+            for (const image of [background.image, background.imagetop, background.imagebottom]) {
+                if (!image) {
+                    continue;
+                }
+                const key = this.makeBackgroundImageKey(image);
+                if (!queued.has(key) && !this.textures.exists(key)) {
+                    this.preloadImage(key, image);
+                    queued.add(key);
+                }
+            }
+        }
     }
 
-    makeBackgroundImageKey() {
-        return Level.getCurrentLevel().levelData.key + '-' + Sector.getCurrentSector().sectorData.key + '-background';
+    makeBackgroundImageKey(image) {
+        return Level.getCurrentLevel().levelData.key + '-' + Sector.getCurrentSector().sectorData.key + '-background-' + image;
     }
 
     loadCoinTiles() {
@@ -1972,8 +2071,12 @@ export class SectorScene extends Phaser.Scene {
         this.forceUpdateSprites(this.blocks, time, delta);
         this.forceUpdateSprites(this.powerUps, time, delta);
         this.forceUpdateSprites(this.bullets, time, delta);
+        this.forceUpdateSprites(this.backgrounds, time, delta);
 
         this.collisionSystem.update(time, delta);
+        for (const secretArea of this.secretAreas) {
+            secretArea.update(this.player);
+        }
         // tux.draw must appear after collisionSystem.update to ensure its onGround state is updated before drawing
         this.player.draw(time, delta);
 
@@ -2238,7 +2341,7 @@ export class SectorScene extends Phaser.Scene {
 
     addSnowyTree(x, y, type) {
         let snowyTree = this.add.image(x * 32, y * 32, 'snowy-tree' + type);
-        snowyTree.y -= snowyTree.height - 40;
+        snowyTree.y -= snowyTree.height - 60;
         this.physics.world.enableBody(snowyTree, 0);
         snowyTree.body.setAllowGravity(false);
         snowyTree.body.setImmovable(true);
@@ -2335,6 +2438,20 @@ export class SectorScene extends Phaser.Scene {
 
         this.addBlock(brick);
         this.collisionObjects.push(brick.getCollisionObject());
+    }
+
+    addInvisibleBlock(x, y) {
+        let invisibleBlock = new InvisibleBlock({
+            scene: this,
+            key: "ivblock",
+            x: x * 32,
+            y: y * 32,
+            player: this.player,
+            id: this.getObjectId()
+        });
+
+        this.addBlock(invisibleBlock);
+        this.collisionObjects.push(invisibleBlock.getCollisionObject());
     }
 
     addBlock(bounceableBlock) {

@@ -11,6 +11,8 @@ import { EPSILON_COLLISION, SHIFT_DELTA } from '../common/constants.js';
 import { MathTux } from '../math/math_tux.js';
 import { Timer } from '../object/timer.js';
 
+const DEFAULT_PLAYER_GRAVITY = 1000;
+
 export var PlayerBonus = {
     BONUS_NONE: 0,
     BONUS_FIRE: 1,
@@ -95,13 +97,15 @@ export class Tux extends MovingSprite {
         this.duck = false;
         this.isBigFlag = true;
         this.isOnGroundFlag = false;
+        this.onIce = false;
         this.wasOnGroundForCollision = false;
         this.fallMode = FallMode.ON_GROUND;
 
         this.SKID_XM = 200;
 
-        this.MAX_WALK_XM = 175;
-        this.MAX_RUN_XM = 400;
+        this.MAX_WALK_XM = 230;
+        this.MAX_RUN_XM = 320;
+        this.BONUS_RUN_XM = 80;
 
         this.RUNNING_TUX_WIDTH = 34;
         this.TUX_WIDTH = 31.8;
@@ -130,7 +134,7 @@ export class Tux extends MovingSprite {
         this.currentHeight = this.HEIGHT;
 
         this.BUTTJUMP_SPEED = 800;
-        this.JUMP_GRACE_TIME = 180;
+        this.JUMP_GRACE_TIME = 250;
         this.SKID_TIME = 100;
         this.DUCKED_TUX_HEIGHT = 31.8;
 
@@ -180,9 +184,9 @@ export class Tux extends MovingSprite {
         this.secondGrowupSoundTimer = new Timer();
         this.idleTimer = new Timer();
         this.slidingRotationTimer = new Timer();
+        this.cannotPeformActionTimer = new Timer();
 
         this.isIntentionallySafe = false;
-
 
         this.ghostMode = false;
 
@@ -330,7 +334,7 @@ export class Tux extends MovingSprite {
             this.body.setGravityX(customGravity.x ?? 0);
         }
 
-        this.savedGravityY = (customGravity?.y ?? GAME_GRAVITY) - GAME_GRAVITY;
+        this.savedGravityY = (customGravity?.y ?? DEFAULT_PLAYER_GRAVITY) - GAME_GRAVITY;
         this.body.setGravityY(this.savedGravityY);
     }
 
@@ -516,14 +520,14 @@ export class Tux extends MovingSprite {
         if (this.onGround() && !this.swimming && !this.dying) {
             if (this.floorNormal.y != 0) {
                 if (this.floorNormal.x * this.getVelocityX() >= 0) {
-                    this.setVelocityY(Math.abs(this.getVelocityX()) * Math.abs(this.floorNormal.x) + 100);
+                    this.setVelocityY(Math.abs(this.getVelocityX() * this.floorNormal.x / this.floorNormal.y) + 100);
                 }
             }
         }
     }
 
     handleCollisionLogic(hit) {
-        if (hit.bottom) {
+        if (hit.bottom && this.getVelocityY() >= 0) {
             // Ignore transient "standing" hits immediately after a head bump.
             // This prevents getting stuck under bouncing blocks when top/bottom
             // contacts are reported in quick succession.
@@ -680,7 +684,10 @@ export class Tux extends MovingSprite {
         }
 
         // Rounding bug phaser, character lowers slowly without this fix!
-        if (!this.isClimbing && (!this.onGround() || this.floorNormal.x == 0)) { this.body.y = Math.floor(this.body.y); }
+        if (!this.isClimbing && this.onGround() && this.floorNormal.x == 0) { this.body.y = Math.floor(this.body.y); }
+
+        this.jumpButtonTimer.update(time, delta);
+        this.coyoteTimer.update(time, delta);
 
         if (!this.onGround()) {
             this.previouslySavedGravity = false;
@@ -721,10 +728,6 @@ export class Tux extends MovingSprite {
 
         if (this.idleTimer.started()) {
             this.idleTimer.update(time, delta);
-        }
-
-        if (this.coyoteTimer.started()) {
-            this.coyoteTimer.update(time, delta);
         }
 
         if (this.unduckHurtTimer.started()) {
@@ -946,7 +949,7 @@ export class Tux extends MovingSprite {
         }
 
         if (this.onGround()) {
-            this.coyoteTimer.start(this.COYOTE_TIME * ((this.sliding || this.stone) ? 2.0 : 1.0), false);
+            this.coyoteTimer.start(this.COYOTE_TIME * 1000 * ((this.sliding || this.stone) ? 2.0 : 1.0), false);
         }
 
         if (this.onGround() || Level.isInClimbingFence(this, this.scene)) {
@@ -1201,10 +1204,6 @@ export class Tux extends MovingSprite {
             this.jumping = false;
             this.canJump = true;
             this.jumpButtonTimer.start(this.JUMP_GRACE_TIME);
-        }
-
-        if (this.jumpButtonTimer.started()) {
-            this.jumpButtonTimer.update(time, delta);
         }
     }
 
@@ -2442,11 +2441,12 @@ export class Tux extends MovingSprite {
     }
 
     doJump(yspeed) {
-        if (!this.canWalljump && !this.onGround() && this.coyoteTimer <= 0) { return; }
-
-        this.restoreGravityY();
+        if (!this.canWalljump && !this.onGround() && !this.coyoteTimer.started()) { return; }
 
         if (this.canWalljump || this.getVelocityY() > yspeed) {
+            this.jumpEarlyApex = false;
+            this.setGravityModifier(1.0);
+            this.restoreGravityY();
             this.setVelocityY(yspeed * (this.sliding ? 0.75 : 1.));
             //bbox.move(Vector(0, -1));
             this.jumping = true;
@@ -2532,7 +2532,7 @@ export class Tux extends MovingSprite {
             }
         } else if (this.skiddingTimer > 0 && !this.swimming) {
             this.anims.play(animationPrefix + "skid", true);
-        } else if (this.kickTimer > 0 && !this.swimming && !this.waterJump) {
+        } else if (this.kickTimer.started() && !this.swimming && !this.waterJump) {
             this.anims.play(animationPrefix + "kick", true);
         } else if ((this.wantsButtjump || this.doesButtjump) && this.isBig() && !this.waterJump) {
             if (this.buttjumpStomp) {
@@ -2795,7 +2795,7 @@ export class Tux extends MovingSprite {
         this.setVelocityY(-150);
         this.hurtFalling = true;
 
-        this.cannotPeformActionTimer = 1000;
+        this.cannotPeformActionTimer.start(1000);
 
         this.setHealth(Math.max(0, this.health - 1));
 
@@ -2831,7 +2831,7 @@ export class Tux extends MovingSprite {
     }
 
     kick() {
-        this.kickTimer = this.KICK_TIME;
+        this.kickTimer.start(this.KICK_TIME);
     }
 }
 

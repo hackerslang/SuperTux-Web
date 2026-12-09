@@ -73,7 +73,7 @@
                 key: 'tux-run',
                 caption: 'tux-run-',
                 start: 0,
-                end: 5,
+                end: 7,
                 frameRate: 12,
                 repeat: -1
             },

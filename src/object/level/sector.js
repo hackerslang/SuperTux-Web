@@ -63,6 +63,10 @@ export class Sector {
     getTileDataValue(x, y, i) {
         if (i === undefined) { i = 0; }
 
+        if (y >= this.sectorData.tilemaps[i].data.length || x >= this.sectorData.tilemaps[i].data[0].length) {
+            return null;
+        }
+
         return this.sectorData.tilemaps[i].data[y][x];
     }
 
@@ -116,8 +120,14 @@ export class Sector {
         return SectorSwapper.getCurrentSectorSceneObject().collisionSystem.getFirstLineIntersection(lineStart, lineEnd, ignore, ignoreObject);
     }
 
-    getBackgroundImage() {
-        return this.sectorData.backgroundImage;
+    getBackgrounds() {
+        if (this.sectorData.backgroundImage !== undefined) {
+            return [{ image: this.sectorData.backgroundImage }];
+        } else if (this.sectorData.background !== undefined) {
+            return [{ image: this.sectorData.background }];
+        }
+
+        return this.sectorData.backgrounds;
     }
 
     getBackgroundImageScale() {

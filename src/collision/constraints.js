@@ -3,8 +3,8 @@ import { Sector } from "../object/level/sector.js";
 
 export class Constraints {
     constructor(config) {
-        this.negativeInfinityX = Number.MIN_VALUE;
-        this.negativeInfinityY = Number.MIN_VALUE;
+        this.negativeInfinityX = -Number.MAX_VALUE;
+        this.negativeInfinityY = -Number.MAX_VALUE;
         this.infinityX = Number.MAX_VALUE;
         this.infinityY = Number.MAX_VALUE;
 

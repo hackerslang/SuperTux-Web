@@ -23,7 +23,6 @@ export var TileType = {
     WALLJUMP: 0x1000,
 }
 
-
 export class SlopeTiles {
     constructor(config) {
 
@@ -71,12 +70,22 @@ export class Tile {
     static getTileAt(x, y, i) {
         if (i === undefined) { i = 0; }
 
-        const sectorData = Sector.getCurrentSector().sectorData;
+        const sector = Sector.getCurrentSector();
+        const sectorData = sector.sectorData;
         const tileMap = sectorData.tilemaps[i];
         const row = tileMap?.data?.[y];
         if (!row || x < 0 || x >= row.length) return null;
 
         const tileIndex = row[x];
+        if (typeof tileIndex === 'string') {
+            const industrial = /^ind-(\d+)$/.exec(tileIndex);
+            const metadata = sector.industrialTileMetadata;
+            if (!industrial || sectorData.climbableTiles?.includes(tileIndex) || !metadata) return null;
+
+            const index = Number(industrial[1]);
+            if (metadata.attributes?.[index] === undefined) return null;
+            return new Tile({ index, attributes: metadata.attributes[index], data: metadata.datas?.[index] });
+        }
         if (typeof tileIndex !== 'number' || tileIndex < 0) return null;
 
         const tilesets = tileMap.tilesets ?? sectorData.tilesets ?? [];
