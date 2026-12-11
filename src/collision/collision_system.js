@@ -134,7 +134,7 @@ export class CollisionSystem {
                 object.getGroup() != CollisionGroup.COLGROUP_MOVING_STATIC))
                 continue;
 
-            for (var i2 = index + 1; i2 < this.sectorScene.collisionObjects.length; ++i2) {
+            for (var i2 = index; i2 < this.sectorScene.collisionObjects.length; ++i2) {
                 var object2 = this.sectorScene.collisionObjects[i2];
 
                 if (object2.isScheduledForRemoval || object2.parent.isScheduledForRemoval) { continue; }
@@ -212,11 +212,14 @@ export class CollisionSystem {
             object.dest.top = dest.top;
         }
 
+        let resolvedBulletVertical = false;
         if (constraints.hasConstraints()) {
             if (constraints.hit.top || constraints.hit.bottom) {
                 constraints.hit.left = false;
                 constraints.hit.right = false;
                 object.collisionSolid(constraints.hit);
+                if (object.parent.isScheduledForRemoval) return;
+                resolvedBulletVertical = object.parent.isBullet;
             }
         }
 
@@ -240,6 +243,12 @@ export class CollisionSystem {
         }
 
         if (constraints.hasConstraints()) {
+            if (resolvedBulletVertical) {
+                constraints.hit.top = false;
+                constraints.hit.bottom = false;
+                constraints.hit.slopeNormal.x = 0;
+                constraints.hit.slopeNormal.y = 0;
+            }
             if (constraints.hit.left || constraints.hit.right
                 || constraints.hit.top || constraints.hit.bottom
                 || constraints.hit.crush)

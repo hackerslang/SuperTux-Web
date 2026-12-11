@@ -266,11 +266,10 @@ export class Tux extends MovingSprite {
 
         this.canSwim = true;
 
-        this.activeBullets = 0;
-
         this.bonus = PlayerBonus.BONUS_NONE;
 
         this.MAX_FIRE_BULLETS = 2;
+        this.MAX_ICE_BULLETS = 2;
 
         this.setCollisionBoxesForAnimations();
         this.body.updateFromGameObject();
@@ -1798,18 +1797,19 @@ export class Tux extends MovingSprite {
 
         /* Shoot! */
         if (this.getKeyController().pressed("fire") && (this.getBonus() == PlayerBonus.BONUS_FIRE || this.getBonus() == PlayerBonus.BONUS_ICE) && !justGrabbed) {
-            if ((this.getBonus() == PlayerBonus.BONUS_FIRE && this.activeBullets < this.MAX_FIRE_BULLETS) ||
-                (this.getBonus() == PlayerBonus.BONUS_ICE && this.activeBullets < this.MAX_ICE_BULLETS)) {
-                var x = this.x + this.body.width / 2, y = this.y + this.body.height / 2;
+            const activeBullets = (this.scene.bullets || []).filter(bullet => bullet.player === this).length;
+            if ((this.getBonus() == PlayerBonus.BONUS_FIRE && activeBullets < this.MAX_FIRE_BULLETS) ||
+                (this.getBonus() == PlayerBonus.BONUS_ICE && activeBullets < this.MAX_ICE_BULLETS)) {
+                var x = this.body.x + this.body.width / 2, y = this.body.y + this.body.height / 4;
 
-                var swimDirection = ((Math.abs(this.swimmingAngle) <= Math.PI_2)
+                var swimDirection = ((Math.abs(this.swimmingAngle) <= Math.PI / 2)
                     || (this.waterJump && Math.abs(this.getVelocityX()) < 10)) ? this.DIRECTION_RIGHT : this.DIRECTION_LEFT;
                 if (this.swimming || this.waterJump) {
                     this.direction = swimDirection;
                 }
                 this.scene.addBullet(x, y,
                     (this.swimming || this.waterJump) ?
-                        ((new Phaser.Math.Vector2(Math.cos(this.swimmingAngle), Math.sin(this.swimmingAngle)) * 600).add(this.getVelocity())) :
+                        (new Phaser.Math.Vector2(Math.cos(this.swimmingAngle), Math.sin(this.swimmingAngle)).scale(600).add(this.getVelocity())) :
                         (new Phaser.Math.Vector2(((this.direction == this.DIRECTION_RIGHT ? 600 : -600) + this.getVelocityX()), 0)),
                     this.direction, this.getBonus(), this, !this.swimming);
                 this.scene.sound.play("shoot");
@@ -2407,7 +2407,7 @@ export class Tux extends MovingSprite {
            enable butt jump action */
         if (this.getKeyController().hold("down") && !this.duck && this.isBig() && !this.onGround() && !this.sliding && !this.stone) {
             if (!this.wantsButtjump && !this.doesButtjump) {
-                this.buttjumpTimer.start(BUTTJUMP_WAIT_TIME);
+                this.buttjumpTimer.start(this.BUTTJUMP_WAIT_TIME);
             }
             this.wantsButtjump = true;
             if (this.buttjumpTimer.check()) {

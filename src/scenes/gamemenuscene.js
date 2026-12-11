@@ -15,7 +15,7 @@ export class GameMenuScene extends MenuScene {
 
     preload() {
         super.preload();
-        this.imageLoader.loadImagesFromData("gamemenu");
+        this.imageLoader.loadImagesFromData("gamemenu", this);
     }
 
     create() {
@@ -25,58 +25,28 @@ export class GameMenuScene extends MenuScene {
     makeMenu() {
         var items = [
             {
-                "texture": "resume-game",
-                "hoverTexture": "resume-game-hover",
-                "callBack": this.resumeGame
+                caption: "Resume Game",
+                callBack: this.resumeGame
             },
             {
-                "texture": "load-game",
-                "hoverTexture": "load-game-hover",
-                "callBack": this.launchLoadGameMenu
+                caption: "Load Game",
+                callBack: this.launchLoadGameMenu
             },
             {
-                "texture": "save-game",
-                "hoverTexture": "save-game-hover",
-                "callBack": this.launchSaveGameMenu
+                caption: "Save Game",
+                callBack: this.launchSaveGameMenu
             },
             {
-                "texture": "settings",
-                "hoverTexture": "settings-hover",
-                "callBack": this.launchSettingsMenu
+                caption: "Settings",
+                callBack: () => { this.scene.start('SettingsMenuScene'); }
             },
             {
-                "texture": "exit-to-main-menu",
-                "hoverTexture": "exit-to-main-menu-hover",
-                "callBack": null
+                caption: "Exit to Main Menu",
+                callBack: null
             }
         ];
 
-        this.menuItems = [];
-
-        var scaleButtons = 0.8;
-        var self = this;
-        var i = 0;
-        var x = CANVAS_WIDTH / 2;
-        var padding = 10;
-        var itemHeight = 50 * scaleButtons;
-
-        this.add.sprite(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 8, "gamemenu-title").setOrigin(0.5, 0.5);
-
-        items.forEach(item => {
-            self.menuItems.push(
-                new ImageButton({
-                    scene: this,
-                    x: x,
-                    y: (CANVAS_HEIGHT / 2) - (CANVAS_HEIGHT / 8) - (items.length / 2) + (i * (itemHeight + padding)),
-                    originX: 0.5,
-                    originY: 0.5,
-                    scale: scaleButtons,
-                    texture: item.texture,
-                    hoverTexture: item.hoverTexture,
-                    callBack: item.callBack
-                }));
-            i++;
-        });
+        this.createMenu(items, "Game Menu");
     }
 
     menuItemDown(menuItem) {

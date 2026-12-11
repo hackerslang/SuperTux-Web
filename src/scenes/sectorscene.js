@@ -1056,7 +1056,7 @@ export class SectorScene extends Phaser.Scene {
 
         for (var i = 0; i < this.creatures.length; i++) {
             var creature = this.creatures[i];
-            var creatureObject;
+            var creatureObject = undefined;
             var enemyId = this.getEnemyId();
 
             switch (creature.name) {
@@ -2332,7 +2332,7 @@ export class SectorScene extends Phaser.Scene {
             direction: direction,
             player: player,
             sector: this.sector,
-            bonus: BonusType.BONUS_FIRE,
+            bonus: bonus,
             isWaterLogged: isWaterLogged
         });
 

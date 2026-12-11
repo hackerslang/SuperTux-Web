@@ -24,6 +24,7 @@ export class BackGround {
         this.depth = config.depth ?? -1000;
         this.blend = config.blend ?? 0;
         this.sprites = [];
+        this.destroyed = false;
         this.fade = null;
         this.image = null;
         this.imageTop = null;
@@ -38,6 +39,10 @@ export class BackGround {
     }
 
     update(time, delta) {
+        if (this.destroyed) {
+            return;
+        }
+
         this.scrollOffset += this.scrollSpeed * delta / 1000;
 
         if (this.fade) {
@@ -127,9 +132,9 @@ export class BackGround {
 
             const draw = (key, left, top, displayWidth, displayHeight) => {
                 let sprite = this.sprites[used];
-                if (!sprite) {
+                if (!sprite || sprite.isDestroyed || !sprite.scene) {
                     sprite = this.scene.add.sprite(left, top, key).setOrigin(0, 0);
-                    this.sprites.push(sprite);
+                    this.sprites[used] = sprite;
                 }
                 sprite.setTexture(key).setPosition(left, top).setDisplaySize(displayWidth, displayHeight)
                     .setDepth(this.depth).setTint(this.color).setBlendMode(this.blend).setVisible(true);
@@ -168,11 +173,15 @@ export class BackGround {
         }
 
         for (let i = used; i < this.sprites.length; i++) {
-            this.sprites[i].setVisible(false);
+            const sprite = this.sprites[i];
+            if (sprite && !sprite.isDestroyed && sprite.scene) {
+                sprite.setVisible(false);
+            }
         }
     }
 
     destroy() {
+        this.destroyed = true;
         this.scene.events.off('postupdate', this.update, this);
         this.scene.events.off('shutdown', this.destroy, this);
         for (const sprite of this.sprites) {

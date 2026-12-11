@@ -50,11 +50,14 @@
                 },
                 {
                     key: "firebullet-tail",
-                    caption: "fire-tail-",
-                    start: 1,
-                    end: 4,
-                    frameRate: 12,
-                    repeat: -1
+                    frames: [
+                        { key: "fire-tail-4" },
+                        { key: "fire-tail-3" },
+                        { key: "fire-tail-2" },
+                        { key: "fire-tail-1" }
+                    ],
+                    frameRate: 20,
+                    repeat: 0
                 }
             ]
         },

@@ -7,6 +7,7 @@ import { GameSlotMenuScene } from './scenes/gameslotmenuscene.js';
 import { SettingsMenuScene } from './scenes/settingsmenu.js';
 import { BootScene } from './scenes/bootscene.js';
 const LineProgressPlugin = window.LineProgressPlugin || window.rexlineprogressplugin || window.rexPlugins?.LineProgressPlugin;
+const RexUIPlugin = window.rexuiplugin;
 
 export const CANVAS_WIDTH = 1024;
 export const CANVAS_HEIGHT = 768;
@@ -20,6 +21,9 @@ export const GlobalGameConfig = {
     plugins: {
         global: [
             { key: 'rexLineProgressPlugin', plugin: LineProgressPlugin, start: true }
+        ],
+        scene: [
+            { key: 'rexUI', plugin: RexUIPlugin, mapping: 'rexUI' }
         ]
     },
     physics: {

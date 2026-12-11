@@ -69,29 +69,25 @@ export class WalkingEnemy extends Enemy { //everything implemented except collis
 
         // Rounding bug phaser, character lowers slowly without this fix!
         this.body.y = Math.floor(this.body.y);
-
-        this.activeUpdate(delta);
     }
 
-    activeUpdate(delta) {
-        activeUpdate(delta, (this.direction == this.Direction_LEFT) ? -walk_speed : +walk_speed);
-    }
+    // Called by Enemy.update only while the enemy is in STATE_ACTIVE.
+    activeUpdate(time, delta) {
+        if (this.direction != this.DIRECTION_LEFT && this.direction != this.DIRECTION_RIGHT) {
+            this.direction = this.DIRECTION_LEFT;
+        }
 
-    activeUpdate(delta, destinationXVelocity, modifier) {
-        // if (Math.abs(this.getVelocityX()) > 0) {
-        //     this.anims.play(this.walkAnimation);
-        // }
+        var destinationXVelocity = (this.direction == this.DIRECTION_LEFT) ? -this.walkSpeed : this.walkSpeed;
+        var modifier = 2;
 
-        super.activeUpdate();
-
-        modifier = 0;
+        super.activeUpdate(time, delta);
 
         if (!this.hasTurnedAroundAtLevelEnd) {
             if (this.body.left <= 0) {
-                this.turnAround();
+                this.turnAround('level-start');
                 this.hasTurnedAroundAtLevelEnd = true;
-            } else if (this.body.right >= Sector.getCurrentSectorWidth() * 32) {
-                this.turnAround();
+            } else if (this.body.right >= Sector.getCurrentSectorWidth()) {
+                this.turnAround('level-end');
                 this.hasTurnedAroundAtLevelEnd = true;
             }
         }
@@ -126,7 +122,7 @@ export class WalkingEnemy extends Enemy { //everything implemented except collis
         if (!this.hasTurnedAroundAtLevelEnd && this.maxDropHeight > -1 &&
             this.onGround() && super.mightFall(this.maxDropHeight + 1) &&
             !this.stayOnPlatformOverridden) {
-            this.turnAround();
+            this.turnAround('ledge');
         }
         
         this.stayOnPlatformOverridden = false;
@@ -191,10 +187,15 @@ export class WalkingEnemy extends Enemy { //everything implemented except collis
             this.restoreGravityY();
         }
 
+        // A hit on both sides at once is a bogus wall report (e.g. floor tile edges), not a real wall.
+        if (hit.left == hit.right) {
+            return;
+        }
+
         if (hit.slopeNormal.x == 0 &&
-            (hit.left && this.direction == this.DIRECTION_LEFT) ||
-                (hit.right && this.direction == this.DIRECTION_RIGHT)) {
-            this.turnAround();
+            ((hit.left && this.direction == this.DIRECTION_LEFT) ||
+                (hit.right && this.direction == this.DIRECTION_RIGHT))) {
+            this.turnAround('wall left=' + hit.left + ' right=' + hit.right);
         }
     }
 
@@ -212,15 +213,18 @@ export class WalkingEnemy extends Enemy { //everything implemented except collis
     }
 
     restoreGravityY() {
-        if (!this.body || !this._savedGravityY) return;
+        if (!this.body || !this.savedGravityY) return;
 
         this.body.setGravityY(this.savedGravityY || 0);
     }
 
-    turnAround() {
+    turnAround(reason) {
         if (this.frozen) {
             return;
         }
+
+        // TEMP DEBUG: remove once the cause of the rapid turning is known.
+        console.warn('[turnAround]', this.objectName, reason, 'state=' + this.state, 'x=' + Math.round(this.x), 'vx=' + this.getVelocityX());
 
         this.flipX = (this.direction == this.DIRECTION_RIGHT);
 

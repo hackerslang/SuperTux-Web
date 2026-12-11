@@ -1,7 +1,15 @@
 ﻿import { FontLoader } from '../object/ui/fontloader.js';
+import { AudioLoader } from '../helpers/audioloader.js';
 import { ImageLoader } from '../helpers/imageloader.js';
 import { KeyController } from '../object/controller.js';
 import { Cursor } from '../object/ui/cursor.js';
+import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../game.js';
+import { HorizontalLine } from '../object/ui/menu.js';
+
+const BUTTON_COLOR = 0x515174;
+const BUTTON_HOVER_COLOR = 0x7070a5;
+const BUTTON_BORDER_COLOR = 0x1c1c2e;
+const BUTTON_POINTS = [0, 27, 27, 0, 293, 0, 320, 27, 293, 54, 27, 54];
 
 export class MenuScene extends Phaser.Scene {
     constructor(config) {
@@ -11,20 +19,43 @@ export class MenuScene extends Phaser.Scene {
     }
 
     preload() {
+        this.initSoundLoader();
         this.initImageLoader();
         this.generateKeyController();
-        this.preloadFonts();
-        this.imageLoader.loadImagesFromData("dialog");
-        this.imageLoader.loadImagesFromData("menu");
-        this.imageLoader.loadImagesFromData("menu-lines");
+        this.loadSounds();
+
         this.backgroundReady = false;
     }
 
     create() {
         this.initCursor();
         this.cursor = new Cursor({ scene: this });
+        this.addSounds();
         this.makeMenu();
-        this.addBackground();
+    }
+
+    loadSounds() {
+        var keys = ["menu"];
+
+        this.loadSoundsForKeys(keys);
+    }
+
+    loadSoundsForKeys(keys) {
+        var self = this;
+
+        keys.forEach(key => self.audioLoader.loadAudioFromData(key));
+    }
+
+    addSounds() {
+        var keys = ["menu"];
+
+        this.addSoundsForKeys(keys);
+    }
+
+    addSoundsForKeys(keys) {
+        var self = this;
+
+        keys.forEach(key => self.audioLoader.addSoundsFromData(key));
     }
 
     setDialogActive(active) {
@@ -37,57 +68,102 @@ export class MenuScene extends Phaser.Scene {
 
     initImageLoader() {
         if (this.imageLoader === undefined) {
-            this.imageLoader = new ImageLoader(this);
+            this.imageLoader = new ImageLoader({ scene: this });
         }
     }
 
-    addBackground() {
-        //this.time.delayedCall(0, () => {
-        //    this.game.renderer.snapshot((image) => {
-        //        const blurRadius = 8;
-        //        const canvas = document.createElement('canvas');
-        //        canvas.width = image.width + blurRadius * 2;
-        //        canvas.height = image.height + blurRadius * 2;
-        //        const ctx = canvas.getContext('2d');
-        //        ctx.filter = `blur(${blurRadius}px)`;
-        //        ctx.drawImage(image, blurRadius, blurRadius);
-
-        //        const cropped = document.createElement('canvas');
-        //        cropped.width = image.width;
-        //        cropped.height = image.height;
-        //        const croppedCtx = cropped.getContext('2d');
-        //        croppedCtx.drawImage(
-        //            canvas,
-        //            blurRadius, blurRadius, image.width, image.height,
-        //            0, 0, image.width, image.height
-        //        );
-
-        //        const blurredBase64 = cropped.toDataURL('image/png');
-
-        //        if (this.textures.exists('blurred-bg')) {
-        //            this.textures.remove('blurred-bg');
-        //        }
-
-        //        this.textures.once('addtexture', (key) => {
-        //            if (key === 'blurred-bg') {
-        //                this.pausedBlurredImage = this.add.image(
-        //                    this.sys.game.config.width / 2,
-        //                    this.sys.game.config.height / 2,
-        //                    'blurred-bg'
-        //                ).setOrigin(0.5);
-
-        //                this.makeMenu();
-        //            }
-        //        });
-        //        this.textures.addBase64('blurred-bg', blurredBase64);
-        //        this.backgroundReady = true;
-        //    });
-        //});
-        //this.add.sprite(0, 0, "menu-background").setOrigin(0, 0).setScale(0.75);
+    initSoundLoader() {
+        if (this.audioLoader === undefined) {
+            this.audioLoader = new AudioLoader({ scene: this });
+        }
     }
 
     generateKeyController() {
         this.keyController = new KeyController(this);
+    }
+
+    createMenu(items, titleText) {
+        const title = this.add.text(CANVAS_WIDTH / 2, 130, titleText, {
+            fontFamily: 'SuperTux-Medium',
+            fontSize: '48px',
+            color: '#ffffff',
+            stroke: '#1c1c2e',
+            strokeThickness: 6,
+            resolution: 2,
+            padding: { x: 8, y: 8 },
+            shadow: {
+                offsetX: 3,
+                offsetY: 4,
+                color: '#000000',
+                blur: 4,
+                stroke: true,
+                fill: true
+            }
+        }).setOrigin(0.5);
+
+        document.fonts.load('48px "SuperTux-Medium"').then(fonts => {
+            if (fonts.length === 0) {
+                console.error('Unable to load the SuperTux-Medium menu font.');
+            } else if (title.scene) {
+                title.updateText();
+            }
+        }).catch(error => console.error('Unable to load the SuperTux-Medium menu font:', error));
+
+        const message = this.add.text(CANVAS_WIDTH / 2, 570, '', {
+            fontFamily: 'SuperTux-Medium',
+            fontSize: '20px',
+            color: '#ffffff'
+        }).setOrigin(0.5);
+
+        const buttons = items.map(item => this.rexUI.add.label({
+            width: 320,
+            height: 54,
+            background: this.add.polygon(0, 0, BUTTON_POINTS, BUTTON_COLOR)
+                .setStrokeStyle(2, BUTTON_BORDER_COLOR, 1),
+            text: this.add.text(0, 0, item.caption, {
+                fontFamily: 'SuperTux-Medium',
+                fontSize: '18px',
+                color: '#ffffff',
+                resolution: 2,
+                padding: { x: 4, y: 4 },
+                shadow: {
+                    offsetX: 2,
+                    offsetY: 2,
+                    color: '#000000',
+                    blur: 0,
+                    fill: true
+                }
+            }),
+            align: 'center'
+        }));
+
+        const menu = this.rexUI.add.buttons({
+            x: CANVAS_WIDTH / 2,
+            y: 350,
+            orientation: 'y',
+            buttons: buttons,
+            space: { item: 12 }
+        });
+
+        menu.layout();
+        buttons.forEach(button => {
+            const shadow = this.add.polygon(button.x + 3, button.y + 4, BUTTON_POINTS, 0x000000, 0.35);
+            this.children.sendToBack(shadow);
+        });
+
+        menu
+            .on('button.over', button => {
+                button.getElement('background').setFillStyle(BUTTON_HOVER_COLOR);
+                this.cursor.setCursorLink(true);
+                this.sound.play("shoot");
+            })
+            .on('button.out', button => {
+                button.getElement('background').setFillStyle(BUTTON_COLOR);
+                this.cursor.setCursorLink(false);
+            })
+            .on('button.click', (button, index) => {
+                items[index].callBack();
+            });
     }
 
     preloadFonts() {

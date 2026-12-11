@@ -30,6 +30,16 @@
                 }
             ]
         },
+        "menu": {
+            "path": "./assets/sounds/",
+            "sounds": [
+                {
+                    "name": "shoot",
+                    "value": "shoot",
+                    "ext": "wav"
+                }
+            ]
+        },
         "common": {
             "path": "./assets/sounds/",
             "sounds": [
