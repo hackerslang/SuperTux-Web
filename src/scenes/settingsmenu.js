@@ -14,8 +14,8 @@ export class SettingsMenuScene extends MenuScene {
 
     makeMenu() {
         const items = [
-            { caption: 'Audio', callBack: () => { /* Audio settings callback */ } },
-            { caption: 'Video', callBack: () => { /* Video settings callback */ } },
+            { caption: 'Audio', callBack: () => { this.scene.start('AudioMenuScene'); } },
+            { caption: 'Video', callBack: () => { this.scene.start('VideoMenuScene'); } },
             { caption: 'Gameplay', callBack: () => { /* Gameplay settings callback */ } },
             { caption: 'Key Bindings', callBack: () => { /* Key Bindings settings callback */ } },
             { caption: 'Back', callBack: () => { this.scene.start('GameMenuScene'); } }

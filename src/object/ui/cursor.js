@@ -10,6 +10,8 @@
         this.idleTimeout = 3000;
         this.idleTimer = this.idleTimeout;
 
+        this.isInMenu = this.scene.isInMenu || false;
+
         this.scene.input.on('pointermove', this.onMove, this);
 
         this.setDefaultCursor();
@@ -75,7 +77,7 @@
             this.idleTimer = this.idleTimeout;
         }
 
-        if (this.idleTimer <= 0) {
+        if (this.idleTimer <= 0 && !this.isInMenu) {
             this.hideCursor();
         }
     }

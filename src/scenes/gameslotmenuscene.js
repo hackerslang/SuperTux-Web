@@ -27,9 +27,9 @@ export class GameSlotMenuScene extends MenuScene
     }
 
     preloadImages() {
-        var imageLoader = ImageLoader.getInstance(this);
+        var imageLoader = new ImageLoader();
 
-        imageLoader.loadImagesFromData("menu");
+        imageLoader.loadImagesFromData("menu", this);
     }
 
     create(menuType) {

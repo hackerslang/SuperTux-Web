@@ -41,6 +41,14 @@ export class GameMenuScene extends MenuScene {
                 callBack: () => { this.scene.start('SettingsMenuScene'); }
             },
             {
+                caption: "Restart Level",
+                callBack: () => { }
+            },
+            {
+                caption: "Abort Level",
+                callBack: () => { }
+            },
+            {
                 caption: "Exit to Main Menu",
                 callBack: null
             }

@@ -1,5 +1,15 @@
 ﻿export var audioData = {
     "sounds": {
+        "music-antarctica": {
+            "path": "./assets/music/antarctic/",
+            "sounds": [
+                {
+                    "name": "midday",
+                    "value": "midday",
+                    "ext": "ogg"
+                }
+            ]
+        },
         "tux": {
             "path": "./assets/sounds/",
             "sounds": [

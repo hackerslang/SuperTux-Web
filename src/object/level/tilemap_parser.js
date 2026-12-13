@@ -290,15 +290,15 @@ class SpriteFactory {
     }
 
     createGrass1(i, j) {
-        this.createBackgroundObject(i, j, "grass1", 0, 24);
+        this.createBackgroundObject(i, j, "grass1", 0, 41);
     }
 
     createGrass2(i, j) {
-        this.createBackgroundObject(i, j, "grass2", 0, 24);
+        this.createBackgroundObject(i, j, "grass2", 0, 41);
     }
 
     createPileOfSnow(i, j) {
-        this.createBackgroundObject(i, j, "pile-of-snow", 0, -10);
+        this.createBackgroundObject(i, j, "pile-of-snow", 0, 10);
     }
 
     createHurtableTile(i, j, key) {
@@ -321,8 +321,8 @@ class SpriteFactory {
         });    
     }
 
-    createBackgroundObject(x, y, key, offsetX = 0, offsetY = 0) {
-        this.sectorScene.createBackgroundObject(x, y, offsetX, offsetY, key);
+    createBackgroundObject(x, y, key, offsetX = 0, offsetY = 0, depth = 1) {
+        this.sectorScene.createBackgroundObject(x, y, offsetX, offsetY, key, depth);
     }
 
     addHome(i, j) {

@@ -1,3 +1,4 @@
+import { playSoundEffect } from '../helpers/audiosettings.js';
 import { CollisionGroup } from '../collision/collision_group.js';
 import { HitResponse } from '../collision/collision_hit.js';
 import { GAME_GRAVITY } from '../game.js';
@@ -885,7 +886,7 @@ export class Tux extends MovingSprite {
 
                     this.wantsButtjump = this.doesButtjump = this.backflipping = false;
                     this.direction = (this.getVelocityX() > 0) ? this.DIRECTION_LEFT : this.DIRECTION_RIGHT;
-                    this.scene.sound.play("splash");
+                    playSoundEffect(this.scene, "splash");
                 }
             }
         }
@@ -986,7 +987,7 @@ export class Tux extends MovingSprite {
         }
 
         if (this.secondGrowupSoundTimer.check()) {
-            this.scene.sound.play("grow");
+            playSoundEffect(this.scene, "grow");
             this.secondGrowupSoundTimer.stop();
         }
 
@@ -1563,7 +1564,7 @@ export class Tux extends MovingSprite {
     die() {
         if (this.killed) { return; }
 
-        this.scene.sound.play("tux-killed");
+        playSoundEffect(this.scene, "tux-killed");
         this.body.setAllowGravity(true);
         this.scene.cameras.main.setLerp(0, 0);
         this.scene.setHealthBar(0);
@@ -1812,7 +1813,7 @@ export class Tux extends MovingSprite {
                         (new Phaser.Math.Vector2(Math.cos(this.swimmingAngle), Math.sin(this.swimmingAngle)).scale(600).add(this.getVelocity())) :
                         (new Phaser.Math.Vector2(((this.direction == this.DIRECTION_RIGHT ? 600 : -600) + this.getVelocityX()), 0)),
                     this.direction, this.getBonus(), this, !this.swimming);
-                this.scene.sound.play("shoot");
+                playSoundEffect(this.scene, "shoot");
             }
         }
 
@@ -2273,7 +2274,7 @@ export class Tux extends MovingSprite {
                 // let's skid!
                 if (Math.abs(vx) > this.SKID_XM && !this.skiddingTimer.started()) {
                     this.skiddingTimer.start(this.SKID_TIME);
-                    this.scene.sound.play("skid");
+                    playSoundEffect(this.scene, "skid");
                     // dust some particles
                     // Sector:: get().add < Particles > (
                     //     Vector(m_dir == Direction:: LEFT ? m_col.m_bbox.get_right() : m_col.m_bbox.get_left(), m_col.m_bbox.get_bottom()),
@@ -2427,7 +2428,7 @@ export class Tux extends MovingSprite {
 
         //The real walljumping magic
         if (this.getKeyController().pressed("jump") && this.canWalljump && !this.backflipping) {
-            this.scene.sound.play((this.isBig()) ? "bigjump" : "jump");
+            playSoundEffect(this.scene, (this.isBig()) ? "bigjump" : "jump");
             this.setVelocityX(this.getBonus() == PlayerBonus.BONUS_AIR ?
                 this.onLeftWall ? 480 : -480 : this.onLeftWall ? 380 : -380);
             this.doJump(-520);
@@ -2452,7 +2453,7 @@ export class Tux extends MovingSprite {
             this.jumping = true;
             this.isOnGroundFlag = false;
             this.canJump = false;
-            this.scene.sound.play("bigjump");
+            playSoundEffect(this.scene, "bigjump");
         }
     }
 

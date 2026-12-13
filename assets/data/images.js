@@ -904,6 +904,10 @@
                     "value": "lives",
                 },
                 {
+                    "name": "clock",
+                    "value": "clock"
+                },
+                {
                     "name": "medium-font-",
                     "value": "fonts/",
                     "start": 0,

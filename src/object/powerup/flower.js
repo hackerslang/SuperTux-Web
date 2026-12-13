@@ -1,3 +1,4 @@
+import { playSoundEffect } from '../../helpers/audiosettings.js';
 ﻿import { PowerUp } from "./powerup.js";
 import { CollisionGroup } from "../../collision/collision_group.js";
 import { HitResponse } from "../../collision/collision_hit.js";
@@ -72,7 +73,7 @@ export class Flower extends PowerUp {
             return HitResponse.FORCE_MOVE;
         }
 
-        this.scene.sound.play("fire-flower");
+        playSoundEffect(this.scene, "fire-flower");
 
         this.isScheduledForRemoval = true;
         this.scene.removePowerUp(this);

@@ -11,6 +11,7 @@ import { AnimationCreator } from '../helpers/animationcreator.js';
 import { AnimationLoader } from '../helpers/animationloader.js';
 import { AtlasLoader } from '../helpers/atlasloader.js';
 import { AudioLoader } from '../helpers/audioloader.js';
+import { getMusicVolume, registerMusic } from '../helpers/audiosettings.js';
 import { ImageLoader } from '../helpers/imageloader.js';
 import { FallingPlatform } from '../object/blocks/fallingplatform.js';
 import { InvisibleWallBlock } from '../object/blocks/invisiblewallblock.js';
@@ -158,6 +159,21 @@ export class SectorScene extends Phaser.Scene {
         this.livesDisplay.create();
     }
 
+    addTimerDisplay() {
+        this.timerElapsed = 0;
+        this.timerSeconds = 0;
+        this.timerClock = this.add.sprite(CANVAS_WIDTH - 20, 36, 'clock')
+            .setOrigin(1, 0.5).setDisplaySize(32, 32).setScrollFactor(0).setDepth(9999);
+
+        this.timerText = this.add.text(CANVAS_WIDTH - 60, 36, '0', {
+            fontFamily: 'SuperTux-Medium',
+            fontSize: '20px',
+            color: '#ffffff',
+            stroke: '#000000',
+            strokeThickness: 4
+        }).setOrigin(1, 0.5).setScrollFactor(0).setDepth(9999);
+    }
+
     setCollectedCoins(coins) {
         this.coinsDisplay.setCollectedCoins(coins);
     }
@@ -225,8 +241,6 @@ export class SectorScene extends Phaser.Scene {
     }
 
     createLevelScreen() {
-        //this.load.plugin('rexlineprogressplugin', '../../plugins/rexlineprogressplugin.min.js', true);
-        //var self = this;
         this.progressBar = this.add.rexLineProgress(CANVAS_WIDTH / 2, CANVAS_HEIGHT - 50, CANVAS_WIDTH * 0.8, 20, 0x366237).setDepth(100003);
         this.progressBar.setScrollFactor(0);
         this.progressBar.setValue(0.05);
@@ -254,28 +268,60 @@ export class SectorScene extends Phaser.Scene {
             .setDepth(0)          // low depth so UI is above it
             .setScrollFactor(0);
 
-        // key handlers...
-        this.input.keyboard.on('keydown-ENTER', () => {
+        const dismissLoadingScreen = () => {
             if (this.createHasEnded) {
-                self.endLoadingScreen();
+                this.endLoadingScreen();
             }
-        });
-
-        this.input.keyboard.on('keydown-SPACE', () => {
-            if (this.createHasEnded) {
-                self.endLoadingScreen();
-            }
-        });
+        };
+        const removeLoadingScreenHandlers = () => {
+            this.input.keyboard.off('keydown-ENTER', dismissLoadingScreen);
+            this.input.keyboard.off('keydown-SPACE', dismissLoadingScreen);
+            this.events.off('shutdown', removeLoadingScreenHandlers);
+        };
+        this.removeLoadingScreenHandlers = removeLoadingScreenHandlers;
+        this.input.keyboard.on('keydown-ENTER', dismissLoadingScreen);
+        this.input.keyboard.on('keydown-SPACE', dismissLoadingScreen);
+        this.events.once('shutdown', removeLoadingScreenHandlers);
 
         this.load.start();
     }
 
     endLoadingScreen() {
+        if (this.levelIntroHasEnded) return;
+
+        this.levelIntroHasEnded = true;
+        this.removeLoadingScreenHandlers();
         this.clearLevelScreen();
         this.presentByOverlay();
         this.physics.resume();
-        this.levelIntroHasEnded = true;
         this.readyToPlay = true;
+        this.addAndPlayMusic();
+    }
+
+    addAndPlayMusic() {
+        const music = this.sector.sectorData.music;
+        const group = this.audioLoader.audioData.sounds[music.file];
+
+        if (!group || !group.sounds || group.sounds.length === 0) {
+            throw new Error(`No music configured for audio group: ${music.file}`);
+        }
+
+        const soundKey = group.sounds[0].name;
+        const musicSound = this.sound.add(soundKey, { loop: music.loop, volume: getMusicVolume() });
+        registerMusic(musicSound);
+        this.musicSound = musicSound;
+        musicSound.play();
+
+        const pauseMusic = () => musicSound.pause();
+        const resumeMusic = () => musicSound.resume();
+
+        this.events.on('pause', pauseMusic);
+        this.events.on('resume', resumeMusic);
+        this.events.once('shutdown', () => {
+            this.events.off('pause', pauseMusic);
+            this.events.off('resume', resumeMusic);
+            musicSound.destroy();
+        });
     }
 
     startLevelIntro() {
@@ -395,6 +441,7 @@ export class SectorScene extends Phaser.Scene {
             this.loadFonts();
             this.loadImages();
             this.loadSounds();
+            this.loadMusic();
 
             this.setProgressBarValue(20);
 
@@ -535,6 +582,7 @@ export class SectorScene extends Phaser.Scene {
             }
 
             this.addSounds();
+            this.addMusic();
             this.createMap();
 
             this.setProgressBarValue(0.45);
@@ -564,6 +612,7 @@ export class SectorScene extends Phaser.Scene {
             this.addHealthBar();
             this.addLivesDisplay();
             this.addCoinsDisplay();
+            this.addTimerDisplay();
             this.initCamera();
 
             this.setProgressBarValue(0.87);
@@ -995,7 +1044,7 @@ export class SectorScene extends Phaser.Scene {
                     frame: frame,
                     x: object.position.x * 32,
                     y: object.position.y * 32,
-                    depth: object.depth
+                    depth: object.depth || 2
                 });
             }
         }
@@ -1657,6 +1706,13 @@ export class SectorScene extends Phaser.Scene {
         this.loadSoundsForKeys(keys);
     }
 
+    loadMusic() {
+        var music = Sector.getCurrentSector().sectorData.music;
+        var keys = [music.file];
+
+        this.loadSoundsForKeys(keys);
+    }
+
     loadSoundsForKeys(keys) {
         var self = this;
 
@@ -1665,6 +1721,13 @@ export class SectorScene extends Phaser.Scene {
 
     addSounds() {
         var keys = ["tux", "common", "enemy"];
+
+        this.addSoundsForKeys(keys);
+    }
+
+    addMusic() {
+        var music = Sector.getCurrentSector().sectorData.music;
+        var keys = [music.file];
 
         this.addSoundsForKeys(keys);
     }
@@ -2055,9 +2118,16 @@ export class SectorScene extends Phaser.Scene {
 
         if (this.interruptUpdate) { return; }
 
+        this.timerElapsed += delta;
+        const elapsedSeconds = Math.floor(this.timerElapsed / 1000);
+        if (elapsedSeconds !== this.timerSeconds) {
+            this.timerSeconds = elapsedSeconds;
+            this.timerText.setText(String(elapsedSeconds));
+        }
+
         this.player.update(time, delta);
         this.healthBar.update(time, delta);
-        
+
         this.validateCurrentSectorEnds();
         this.cursor.update(time, delta);
         this.forceUpdateSprites(this.creatureObjects, time, delta);

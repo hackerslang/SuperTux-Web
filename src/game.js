@@ -5,6 +5,8 @@ import { PauseScene } from './scenes/pausescene.js';
 import { GameMenuScene } from './scenes/gamemenuscene.js';
 import { GameSlotMenuScene } from './scenes/gameslotmenuscene.js';
 import { SettingsMenuScene } from './scenes/settingsmenu.js';
+import { AudioMenuScene } from './scenes/audiomenuscene.js';
+import { VideoMenuScene } from './scenes/videomenuscene.js';
 import { BootScene } from './scenes/bootscene.js';
 const LineProgressPlugin = window.LineProgressPlugin || window.rexlineprogressplugin || window.rexPlugins?.LineProgressPlugin;
 const RexUIPlugin = window.rexuiplugin;
@@ -44,7 +46,9 @@ export const GlobalGameConfig = {
         PauseScene,
         GameMenuScene,
         GameSlotMenuScene,
-        SettingsMenuScene
+        SettingsMenuScene,
+        AudioMenuScene,
+        VideoMenuScene
     ],
     scale: {
         CANVAS_HEIGHT,

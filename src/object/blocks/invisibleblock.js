@@ -1,3 +1,4 @@
+import { playSoundEffect } from '../../helpers/audiosettings.js';
 ﻿import { Block } from "./block.js";
 import { CollisionGroup } from "../../collision/collision_group.js";
 import { SHIFT_DELTA } from '../../common/constants.js';
@@ -45,7 +46,7 @@ export class InvisibleBlock extends Block {
     }
 
     hit(player) {
-        this.scene.sound.play("brick");
+        playSoundEffect(this.scene, "brick");
 
         if (this.visible)
             return;

@@ -1,3 +1,4 @@
+import { playSoundEffect } from '../../helpers/audiosettings.js';
 import { Block } from "./block.js";
 import { Brick } from "./brick.js";
 import { FlowerType } from "../powerup/flower.js";
@@ -214,7 +215,7 @@ export class BonusBlock extends Block {
         }
         super.resetPlayerHitBeforeTimer();
 
-        this.scene.sound.play("brick");
+        playSoundEffect(this.scene, "brick");
 
         var direction = (player.collisionObject.bbox.getMiddle().x > this.collisionObject.bbox.getMiddle().x) ? this.DIRECTION_LEFT: this.DIRECTION_RIGHT;
 
@@ -334,7 +335,7 @@ export class BonusBlock extends Block {
         }
 
         if (playUpgradeSound)
-            this.scene.sound.play("upgrade");
+            playSoundEffect(this.scene, "upgrade");
 
         // if (!this.script.empty()) { // Scripts always run if defined.
         //     // to be implemented??
@@ -351,7 +352,7 @@ export class BonusBlock extends Block {
 
     addCoinPowerUp() {
         this.scene.addBouncyCoin(this.x, this.y);
-        this.scene.sound.play("collect-coin");
+        playSoundEffect(this.scene, "collect-coin");
         this.scene.coinsDisplay.addCollectedCoin();
         if (this.hitCounter != 0 && !this.parentDispenser)
             ;//Sector:: get().get_level().m_stats.increment_coins();

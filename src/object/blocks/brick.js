@@ -1,3 +1,4 @@
+import { playSoundEffect } from '../../helpers/audiosettings.js';
 import { BonusBlock } from "./bonusblock.js";
 import { Block } from "./block.js";
 
@@ -101,7 +102,7 @@ export class Brick extends Block {
         if (slider && this.breakable && this.coinCounter <= 0)
             this.breakMe();
 
-        this.scene.sound.play("brick");
+        playSoundEffect(this.scene, "brick");
 
         if (this.coinCounter > 0) {
             this.scene.addBouncyCoin(this.body.x, this.body.y, true);

@@ -1,4 +1,5 @@
-﻿export class LoadGameMenuScene extends MenuScene {
+﻿import { MenuScene } from './menuscene.js';
+export class LoadGameMenuScene extends MenuScene {
     constructor() {
         super({ key: 'LoadGameMenuScene' });
     }
@@ -17,16 +18,16 @@
     }
 
     preloadFonts() {
-        var fontLoader = new FontLoader();
 
-        fontLoader.loadFont(this, "SuperTuxBigFont");
-        fontLoader.loadFont(this, "SuperTuxBigFontColored");
-        fontLoader.loadFont(this, "SuperTuxSmallFont");
     }
 
     preloadImages() {
-        var imageLoader = ImageLoader.getInstance(this);
+        var imageLoader = new ImageLoader({ scene: this });
 
         imageLoader.loadImagesFromData("menu");
+    }
+
+    makeMenu() {
+        this.createMenu([], "Game Menu");
     }
 }

@@ -1,3 +1,4 @@
+import { playSoundEffect } from '../helpers/audiosettings.js';
 ﻿import { Level } from '../object/level/level.js';
 import { Sector } from '../object/level/sector.js';
 import { Tile, TileType } from '../object/level/tile.js';
@@ -386,7 +387,7 @@ export class Enemy extends MovingSprite {
         this.unfreezeTimer = 0;
         //m_col.set_size(m_sprite -> get_current_hitbox_width(), m_sprite -> get_current_hitbox_height());
         
-        this.scene.sound.play(melt ? "splash" : "brick");
+        playSoundEffect(this.scene, melt ? "splash" : "brick");
         var pos = new Phaser.Math.Vector2(0.0, 0.0);
         var cx = this.getBbox().getWidth() / 2.0;
 
@@ -439,17 +440,17 @@ export class Enemy extends MovingSprite {
             // Melt it!
             if (this.onGround()) {
                 this.anims.play("water-splash");
-                this.scene.sound.play("splash");
+                playSoundEffect(this.scene, "splash");
                 this.setState(EnemyState.STATE_GROUND_MELTING);
             } else {
                 this.anims.play("water-drop");
-                this.scene.sound.play("sizzle");
+                playSoundEffect(this.scene, "sizzle");
                 this.setState(EnemyState.STATE_MELTING);
             }
         } else if (this.canBurn) {
             // Burn it!
             this.glowing = true;
-            this.scene.sound.play("fire");
+            playSoundEffect(this.scene, "fire");
             this.anims.play("burning");
             this.lightsprite.setAlpha(0.05);
             this.setState(EnemyState.STATE_BURNING);
@@ -459,7 +460,7 @@ export class Enemy extends MovingSprite {
             this.runDeadScript();
         } else if (this.insideMelting) {
             // melt it inside!
-            this.scene.sound.play("splash");
+            playSoundEffect(this.scene, "splash");
             this.anims.play(this.insideMeltingAnimationKey, true);
             this.setState(EnemyState.STATE_INSIDE_MELTING);
             //remove
@@ -858,7 +859,7 @@ export class Enemy extends MovingSprite {
             return;
         }
 
-        this.scene.sound.play("squish");
+        playSoundEffect(this.scene, "squish");
 
         this.gravityEnabled = true;
 
@@ -1234,7 +1235,7 @@ export class Enemy extends MovingSprite {
         if (!this.isActive()) return;
 
         if (this.frozen) {
-            this.scene.sound.play("brick");
+            playSoundEffect(this.scene, "brick");
             let prPos = new Phaser.Math.Vector2(0.0, 0.0);
             let cx = this.getBbox().getWidth() / 2;
             let cy = this.getBbox().getHeight() / 2;
@@ -1256,7 +1257,7 @@ export class Enemy extends MovingSprite {
             this.runDeadScript();
             this.removeMe();
         } else {
-            this.scene.sound.play("fall");
+            playSoundEffect(this.scene, "fall");
             this.setVelocityY(0);
             this.setAccelerationY(0);
             this.body.allowGravity = true;
@@ -1323,7 +1324,7 @@ export class Enemy extends MovingSprite {
             //playSound
             //Do Stuff ...
         } else {
-            this.scene.sound.play('fall');
+            playSoundEffect(this.scene, 'fall');
             this.body.setVelocityX(0);
             this.body.setVelocityY(0);
             this.killAt = 1500;

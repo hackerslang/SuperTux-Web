@@ -1,3 +1,4 @@
+import { playSoundEffect } from '../helpers/audiosettings.js';
 ﻿import { LedgeBehavior, WalkingEnemy } from './walking_enemy.js';
 import { EnemyState } from './enemy.js';
 import { HitResponse } from '../collision/collision_hit.js';
@@ -137,7 +138,7 @@ export class MrIceBlock extends WalkingEnemy {
                     if ((hit.right && this.direction == this.DIRECTION_RIGHT) || (hit.left && this.direction == this.DIRECTION_LEFT)) {
                         this.direction = (this.direction == this.DIRECTION_LEFT) ? this.DIRECTION_RIGHT : this.DIRECTION_LEFT;
                     }
-                    this.scene.sound.play("iceblock-bump");
+                    playSoundEffect(this.scene, "iceblock-bump");
                     this.setVelocityX(-this.getVelocityX() * 0.975);
                 }
                 //flipx
@@ -244,7 +245,7 @@ export class MrIceBlock extends WalkingEnemy {
                     }
                 }
 
-                this.scene.sound.play("stomp");
+                playSoundEffect(this.scene, "stomp");
                 this.setVelocity(0, 0);
                 this.setIceState(EnemyIceState.ICESTATE_FLAT);
                 this.nokickTimer = this.NOKICK_TIME;
@@ -291,7 +292,7 @@ export class MrIceBlock extends WalkingEnemy {
 
                 break;
             case EnemyIceState.ICESTATE_KICKED:
-                this.scene.sound.play("kick");
+                playSoundEffect(this.scene, "kick");
                 this.setVelocityX(this.direction == this.DIRECTION_RIGHT ? this.KICK_SPEED : -this.KICK_SPEED);
                 this.flipX = (this.direction == this.DIRECTION_RIGHT);
                 this.anims.play("mriceblock-stomped");
@@ -357,7 +358,7 @@ export class MrIceBlock extends WalkingEnemy {
             var mov = new Vector(0, 32);
             if (this.scene.isFreeOfStatics(this.getBBox().moved(mov), this)) {
                 // There is free space, so throw it down.
-                this.scene.sound.play("kick");
+                playSoundEffect(this.scene, "kick");
                 this.setVelocityY(KICKSPEED);
             }
 

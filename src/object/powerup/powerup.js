@@ -21,6 +21,8 @@ export class PowerUp extends MovingSprite {
 
         this.isScheduledForRemoval = false;
         this.group = collisionGroup !== undefined ? collisionGroup : CollisionGroup.COLGROUP_MOVING;
+
+        this.setDepth(1000);
     }
 
     update(time, delta) {

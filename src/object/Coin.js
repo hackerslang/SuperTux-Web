@@ -1,3 +1,4 @@
+import { playSoundEffect } from '../helpers/audiosettings.js';
 ﻿import { StillSprite } from './still_object.js';
 import { CollisionGroup } from '../collision/collision_group.js';
 import { HitResponse } from '../collision/collision_hit.js';
@@ -136,7 +137,7 @@ export class Coin extends StillSprite {
 
         this.soundTimer = 1000;
 
-        this.scene.sound.play("collect-coin", { detune: pitch * 100 });
+        playSoundEffect(this.scene, "collect-coin", { detune: pitch * 100 });
         this.scene.addBouncyCoin(this.x, this.y, false, this.coinType);
         this.scene.addCollectedCoin(this.coinValue);
 

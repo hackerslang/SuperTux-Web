@@ -1,5 +1,6 @@
 ﻿import { FontLoader } from '../object/ui/fontloader.js';
 import { AudioLoader } from '../helpers/audioloader.js';
+import { playSoundEffect } from '../helpers/audiosettings.js';
 import { ImageLoader } from '../helpers/imageloader.js';
 import { KeyController } from '../object/controller.js';
 import { Cursor } from '../object/ui/cursor.js';
@@ -9,13 +10,19 @@ import { HorizontalLine } from '../object/ui/menu.js';
 const BUTTON_COLOR = 0x515174;
 const BUTTON_HOVER_COLOR = 0x7070a5;
 const BUTTON_BORDER_COLOR = 0x1c1c2e;
-const BUTTON_POINTS = [0, 27, 27, 0, 293, 0, 320, 27, 293, 54, 27, 54];
+const BUTTON_WIDTH = 320;
+const BUTTON_MAX_HEIGHT = 54;
+const MENU_TOP = 210;
+const MENU_BOTTOM = 550;
+const BUTTON_SPACING = 8;
 
 export class MenuScene extends Phaser.Scene {
     constructor(config) {
         super({ key: config.key });
 
         this.dialogActive = false;
+
+        this.isInMenu = true;
     }
 
     preload() {
@@ -115,10 +122,18 @@ export class MenuScene extends Phaser.Scene {
             color: '#ffffff'
         }).setOrigin(0.5);
 
+        const buttonHeight = items.length > 0
+            ? Math.min(BUTTON_MAX_HEIGHT, Math.floor((MENU_BOTTOM - MENU_TOP - BUTTON_SPACING * (items.length - 1)) / items.length))
+            : BUTTON_MAX_HEIGHT;
+        const bevel = buttonHeight / 2;
+        const buttonPoints = [0, bevel, bevel, 0, BUTTON_WIDTH - bevel, 0,
+            BUTTON_WIDTH, bevel, BUTTON_WIDTH - bevel, buttonHeight, bevel, buttonHeight];
+        const menuHeight = items.length * buttonHeight + Math.max(0, items.length - 1) * BUTTON_SPACING;
+
         const buttons = items.map(item => this.rexUI.add.label({
-            width: 320,
-            height: 54,
-            background: this.add.polygon(0, 0, BUTTON_POINTS, BUTTON_COLOR)
+            width: BUTTON_WIDTH,
+            height: buttonHeight,
+            background: this.add.polygon(0, 0, buttonPoints, BUTTON_COLOR)
                 .setStrokeStyle(2, BUTTON_BORDER_COLOR, 1),
             text: this.add.text(0, 0, item.caption, {
                 fontFamily: 'SuperTux-Medium',
@@ -139,15 +154,15 @@ export class MenuScene extends Phaser.Scene {
 
         const menu = this.rexUI.add.buttons({
             x: CANVAS_WIDTH / 2,
-            y: 350,
+            y: MENU_TOP + menuHeight / 2,
             orientation: 'y',
             buttons: buttons,
-            space: { item: 12 }
+            space: { item: BUTTON_SPACING }
         });
 
         menu.layout();
         buttons.forEach(button => {
-            const shadow = this.add.polygon(button.x + 3, button.y + 4, BUTTON_POINTS, 0x000000, 0.35);
+            const shadow = this.add.polygon(button.x + 3, button.y + 4, buttonPoints, 0x000000, 0.35);
             this.children.sendToBack(shadow);
         });
 
@@ -155,7 +170,7 @@ export class MenuScene extends Phaser.Scene {
             .on('button.over', button => {
                 button.getElement('background').setFillStyle(BUTTON_HOVER_COLOR);
                 this.cursor.setCursorLink(true);
-                this.sound.play("shoot");
+                playSoundEffect(this, "shoot");
             })
             .on('button.out', button => {
                 button.getElement('background').setFillStyle(BUTTON_COLOR);
