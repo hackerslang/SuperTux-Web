@@ -159,15 +159,15 @@ export class WalkingEnemy extends Enemy { //everything implemented except collis
     }
 
     collisionBullet(other, hit) {
-        super.collisionBullet(other, hit);
+        return super.collisionBullet(other, hit);
     }
 
     collisionPlayer(player, hit) {
-        super.collisionPlayer(player, hit);
+        return super.collisionPlayer(player, hit);
     }
 
     collision(other, hit) {
-        super.collision(other, hit);
+        return super.collision(other, hit);
     }
 
     collisionSolid(hit) {

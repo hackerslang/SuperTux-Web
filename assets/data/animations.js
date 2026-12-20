@@ -354,6 +354,14 @@
                     repeat: -1
                 },
                 {
+                    key: "waking",
+                    caption: 'mriceblock-walk-',
+                    start: 0,
+                    end: 7,
+                    frameRate: 12,
+                    repeat: 0
+                },
+                {
                     key: 'mriceblock-stomped',
                     frames: [{ key: 'mriceblock-stomped-0' }],
                     frameRate: 24

@@ -2,11 +2,16 @@
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=0.5, maximum-scale=1.0, minimum-scale=0.5, user-scalable=no, minimal-ui">
     <style type="text/css">
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
         canvas {
-            /*cursor: none;*/
+            display: block;
         }
     </style>
-        <style media='screen' type='text/css' >
+    <style media='screen' type='text/css'>
         @font-face {
             font-family: 'SuperTux-Medium';
             src: url('./assets/fonts/SuperTux-Medium.ttf');
@@ -14,20 +19,11 @@
             font-weight: normal;
         }
     </style>
-
-
     <script type="text/javascript" src="./src/lib/phaser.min.js"></script>
     <script src="./plugins/rexlineprogressplugin.min.js"></script>
     <script src="./plugins/rexuiplugin.min.js"></script>
-    <script type="module" src="./src/game.js"></script>
-    <script type="text/javascript" src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script type="text/javascript">
-    (() => {
-        //jQuery("canvas").focus();
-    })();
-    </script>
 </head>
 <body>
-
+    <div id="canvas"></div>
 </body>
 </html>

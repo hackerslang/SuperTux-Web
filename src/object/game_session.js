@@ -1,8 +1,14 @@
-﻿import { Level } from '../object/level/level.js';
+import { Level } from '../object/level/level.js';
 import { Sector } from '../object/level/sector.js';
+import { GameStorage } from './game_storage.js';
 
 export class GameSession {
     static session = {};
+    static storage = null;
+
+    static initializeStorage(plugin) {
+        GameSession.storage = new GameStorage(plugin, CookieSave);
+    }
 
     static newGame() {
         GameSession.session.lives = 5; //easy
@@ -78,10 +84,7 @@ export class GameSession {
 
     static saveGame(gameSession, slot) {
         gameSession.timestamp = new Date().toLocaleString("en-US");
-
-        var cookieValue = JSON.stringify(gameSession);
-
-        CookieSave.setCookie(slot, cookieValue);
+        GameSession.storage.save(slot, gameSession);
     }
 
     static loadGameSlot(n) {
@@ -89,10 +92,11 @@ export class GameSession {
     }
 
     static loadGame(slot) {
-        var cookieValue = CookieSave.getCookie(slot);
-        var gameSession = JSON.parse(cookieValue);
+        var gameSession = GameSession.storage.load(slot);
 
-        GameSession.session = gameSession;
+        if (gameSession !== null) {
+            GameSession.session = gameSession;
+        }
 
         return gameSession;
     }
@@ -102,13 +106,7 @@ export class GameSession {
 
         for (var i = 0; i < 3; i++) {
             var slotName = "SuperTuxWeb-SaveSlot-" + i;
-            var slotCookie = CookieSave.getCookie(slotName);
-
-            if (slotCookie != null) {
-                gameSessions.push(JSON.parse(slotCookie));
-            } else {
-                gameSessions.push(null);
-            }
+            gameSessions.push(GameSession.storage.load(slotName));
         }
 
         return gameSessions;

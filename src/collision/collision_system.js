@@ -514,13 +514,14 @@ export class CollisionSystem {
 
             if (response1 == HitResponse.CONTINUE && response2 == HitResponse.CONTINUE) {
                 normal.scale(0.5 + EPSILON_COLLISION);
-                
-                object1.dest.move(-normal);
-                object2.dest.move(normal);
-            } else if (response1 == HitResponse.CONTINUE && response2 == HitResponse.FORCE_MOVE) {
-                normal.scale(1 + EPSILON_COLLISION);
 
-                object1.dest.move(-normal);
+                object2.dest.move(normal);
+                normal.scale(-1);
+                object1.dest.move(normal);
+            } else if (response1 == HitResponse.CONTINUE && response2 == HitResponse.FORCE_MOVE) {
+                normal.scale(-(1 + EPSILON_COLLISION));
+
+                object1.dest.move(normal);
             } else if (response1 == HitResponse.FORCE_MOVE && response2 == HitResponse.CONTINUE) {
                 normal.scale(1 + EPSILON_COLLISION);
                 

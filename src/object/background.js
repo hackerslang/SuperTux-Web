@@ -120,26 +120,42 @@ export class BackGround {
         }
         let used = 0;
         if (this.image) {
-            const view = this.camera.worldView;
+            const camera = this.camera;
+            const fixedX = this.parallaxSpeed.x === 0;
+            const fixedY = this.parallaxSpeed.y === 0;
+            const viewWidth = camera.width / camera.zoomX;
+            const viewHeight = camera.height / camera.zoomY;
+            const view = {
+                x: fixedX ? (camera.width - viewWidth) / 2 : camera.worldView.x,
+                y: fixedY ? (camera.height - viewHeight) / 2 : camera.worldView.y,
+                width: viewWidth,
+                height: viewHeight
+            };
+            view.right = view.x + view.width;
+            view.bottom = view.y + view.height;
             const frame = this.scene.textures.getFrame(this.image);
             const width = frame.realWidth;
             const height = frame.realHeight;
             const areaWidth = view.width + ((this.sector?.sectorWidth ?? view.width) - view.width) * this.parallaxSpeed.x;
             const areaHeight = view.height + ((this.sector?.sectorHeight ?? view.height) - view.height) * this.parallaxSpeed.y;
             const position = this.position ?? { x: areaWidth / 2, y: areaHeight / 2 };
-            const x = position.x + this.camera.scrollX * (1 - this.parallaxSpeed.x) + this.scrollOffset;
-            const y = position.y + this.camera.scrollY * (1 - this.parallaxSpeed.y);
+            const x = position.x + (fixedX ? 0 : camera.scrollX * (1 - this.parallaxSpeed.x)) + this.scrollOffset;
+            const y = position.y + (fixedY ? 0 : camera.scrollY * (1 - this.parallaxSpeed.y));
 
             const draw = (key, left, top, displayWidth, displayHeight) => {
                 let sprite = this.sprites[used];
                 if (!sprite || sprite.isDestroyed || !sprite.scene) {
                     sprite = this.scene.add.sprite(left, top, key).setOrigin(0, 0);
+                    if (this.scrollSpeed !== 0) {
+                        sprite.setVertexRoundMode('off');
+                    }
                     this.sprites[used] = sprite;
                 }
+                sprite.setScrollFactor(fixedX ? 0 : 1, fixedY ? 0 : 1);
                 sprite.setTexture(key).setPosition(left, top).setDisplaySize(displayWidth, displayHeight)
                     .setDepth(this.depth).setTint(this.color).setBlendMode(this.blend).setVisible(true);
                 used++;
-            };
+            }
 
             if (this.fill) {
                 draw(this.image, view.x, view.y, view.width, view.height);

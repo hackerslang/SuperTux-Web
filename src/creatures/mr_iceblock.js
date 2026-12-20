@@ -37,8 +37,11 @@ export class MrIceBlock extends WalkingEnemy {
         this.firstActivated = false;
 
         this.noKickTimer = 0;
+        this.NO_KICK_TIME = 100;
+        this.MAXSQUISHES = 10;
         this.flatTimer = 0;
         this.squishCount = 0;
+        this.lastKicker = null;
 
         this.objectName = "MrIceBlock";
 
@@ -134,14 +137,13 @@ export class MrIceBlock extends WalkingEnemy {
                 super.collisionSolid(hit);
                 break;
             case EnemyIceState.ICESTATE_KICKED: {
-                if (hit.left || hit.right) {
-                    if ((hit.right && this.direction == this.DIRECTION_RIGHT) || (hit.left && this.direction == this.DIRECTION_LEFT)) {
-                        this.direction = (this.direction == this.DIRECTION_LEFT) ? this.DIRECTION_RIGHT : this.DIRECTION_LEFT;
-                    }
+                const velocityX = this.getVelocityX();
+                if ((hit.right && velocityX > 0) || (hit.left && velocityX < 0)) {
+                    this.setVelocityX(-velocityX * 0.975);
+                    this.direction = velocityX > 0 ? this.DIRECTION_LEFT : this.DIRECTION_RIGHT;
+                    this.flipX = (this.direction == this.DIRECTION_RIGHT);
                     playSoundEffect(this.scene, "iceblock-bump");
-                    this.setVelocityX(-this.getVelocityX() * 0.975);
                 }
-                //flipx
                 this.anims.play("mriceblock-stomped");
                 if (Math.abs(this.getVelocityX()) < this.WALK_SPEED * 1.5) {
                     this.setIceState(EnemyIceState.ICESTATE_NORMAL);
@@ -169,13 +171,19 @@ export class MrIceBlock extends WalkingEnemy {
         if (this.frozen) {
             var bullet = other.parent.isBullet ? other.parent : undefined;
             if (bullet !== undefined) {
-                return super.collisionBullet(other, hit);
+                return super.collisionBullet(bullet, hit);
             }
 
             return HitResponse.FORCE_MOVE;
         }
 
         if (this.iceState == EnemyIceState.ICESTATE_GRABBED) {
+            return HitResponse.FORCE_MOVE;
+        }
+
+        if (this.iceState == EnemyIceState.ICESTATE_KICKED && other.parent === this.lastKicker &&
+            this.lastKicker.getVelocityY() < 0 &&
+            this.lastKicker.getBbox().getBottom() < this.getBbox().top + 16) {
             return HitResponse.FORCE_MOVE;
         }
 
@@ -188,15 +196,22 @@ export class MrIceBlock extends WalkingEnemy {
             if (hit.left) {
                 this.direction = this.DIRECTION_RIGHT;
                 player.kick();
+                this.lastKicker = player;
                 this.setIceState(EnemyIceState.ICESTATE_KICKED);
                 return HitResponse.FORCE_MOVE;
             }
             else if (hit.right) {
                 this.direction = this.DIRECTION_LEFT;
                 player.kick();
+                this.lastKicker = player;
                 this.setIceState(EnemyIceState.ICESTATE_KICKED);
                 return HitResponse.FORCE_MOVE;
             }
+        }
+
+        if (this.iceState == EnemyIceState.ICESTATE_KICKED && this.lastKicker === player &&
+            ((hit.left && this.getVelocityX() > 0) || (hit.right && this.getVelocityX() < 0))) {
+            return HitResponse.FORCE_MOVE;
         }
 
         return super.collisionPlayer(player, hit);
@@ -219,62 +234,6 @@ export class MrIceBlock extends WalkingEnemy {
         return HitResponse.ABORT_MOVE;
     }
 
-    collisionSquished(object) {
-        var player = object.isPlayer ? object : undefined;
-        if (player && (player.doesButtjump || player.isInvincible())) {
-            player.bounce(this);
-            this.killFall();
-            return true;
-        }
-
-        switch (this.iceState) {
-            case EnemyIceState.ICESTATE_KICKED:
-                {
-                    var enemy = object.isEnemy ? object : undefined;
-                    if (enemy) {
-                        enemy.killFall();
-                        break;
-                    }
-                }
-            case EnemyIceState.ICESTATE_NORMAL:
-                {
-                    squishcount++;
-                    if (squishcount >= MAXSQUISHES) {
-                        this.killFall();
-                        return true;
-                    }
-                }
-
-                playSoundEffect(this.scene, "stomp");
-                this.setVelocity(0, 0);
-                this.setIceState(EnemyIceState.ICESTATE_FLAT);
-                this.nokickTimer = this.NOKICK_TIME;
-                break;
-
-            case EnemyIceState.ICESTATE_FLAT:
-            case EnemyIceState.ICESTATE_WAKING:
-                {
-                    if (object.body.x < this.body.x) {
-                        this.direction = this.DIRECTION_RIGHT;
-                    }
-                    else {
-                        this.direction = this.DIRECTION_LEFT;
-                    }
-                }
-                if (this.nokickTimer <= 0) this.setIceState(EnemyIceState.ICESTATE_KICKED);
-                break;
-
-            case EnemyIceState.ICESTATE_GRABBED:
-                //assert(false);
-                break;
-        }
-
-        if (player) player.bounce(this);
-
-        return true;
-    }
-
-
     setIceState(iceState) {
         if (this.iceState == iceState) {
             return;
@@ -293,6 +252,7 @@ export class MrIceBlock extends WalkingEnemy {
                 break;
             case EnemyIceState.ICESTATE_KICKED:
                 playSoundEffect(this.scene, "kick");
+                this.setAccelerationX(0);
                 this.setVelocityX(this.direction == this.DIRECTION_RIGHT ? this.KICK_SPEED : -this.KICK_SPEED);
                 this.flipX = (this.direction == this.DIRECTION_RIGHT);
                 this.anims.play("mriceblock-stomped");
@@ -309,6 +269,11 @@ export class MrIceBlock extends WalkingEnemy {
             case EnemyIceState.ICESTATE_WAKING:
                 this.anims.play("waking");
                 this.flipX = (this.direction == this.DIRECTION_RIGHT);
+                this.once('animationcomplete-waking', () => {
+                    if (this.iceState == EnemyIceState.ICESTATE_WAKING) {
+                        this.setIceState(EnemyIceState.ICESTATE_NORMAL);
+                    }
+                });
 
                 break;
             default:
@@ -396,10 +361,31 @@ export class MrIceBlock extends WalkingEnemy {
             this.flatTimer -= delta;
         }
 
+        if (this.lastKicker) {
+            const playerBody = this.lastKicker.body;
+            if (this.iceState != EnemyIceState.ICESTATE_KICKED ||
+                this.body.x + this.body.width < playerBody.x || playerBody.x + playerBody.width < this.body.x ||
+                this.body.y + this.body.height < playerBody.y || playerBody.y + playerBody.height < this.body.y) {
+                this.lastKicker = null;
+            }
+        }
+
         super.update(time, delta);
     }
 
     activeUpdate(time, delta) {
+        if (this.frozen) {
+            if (this.iceState == EnemyIceState.ICESTATE_FLAT) {
+                const velocityX = this.getVelocityX();
+                if ((this.direction == this.DIRECTION_LEFT && velocityX < 0) || (this.direction == this.DIRECTION_RIGHT && velocityX > 0)) {
+                    this.setVelocityX(velocityX * 0.95);
+                }
+            } else {
+                this.setVelocityX(0);
+            }
+            return super.activeUpdate(time, delta);
+        }
+
         if (this.iceState == EnemyIceState.ICESTATE_GRABBED || this.isGrabbed()) {
             return;
         }
@@ -408,12 +394,8 @@ export class MrIceBlock extends WalkingEnemy {
             this.setIceState(EnemyIceState.ICESTATE_WAKING);
         }
 
-        if (this.iceState == EnemyIceState.ICESTATE_WAKING /* && this.animationDone */) {
-            this.setIceState(EnemyIceState.ICESTATE_NORMAL);
-        }
-
         if (this.iceState == EnemyIceState.ICESTATE_NORMAL) {
-            super.activeUpdate(time, delta);
+            return super.activeUpdate(time, delta);
         }
 
         return super.EnemyActiveUpdate(time, delta);
@@ -488,7 +470,7 @@ export class MrIceBlock extends WalkingEnemy {
     }
 
     collisionSquished(player) {
-        if (player != null && (player.doesButtJump || player.isInvincible)) {
+        if (player != null && (player.doesButtjump || player.invincible)) {
             player.bounce(this);
             this.killFall();
 
@@ -513,13 +495,14 @@ export class MrIceBlock extends WalkingEnemy {
 
             case EnemyIceState.ICESTATE_FLAT:
             case EnemyIceState.ICESTATE_WAKING:
-                if (player.x < this.x) {
+                if (player.getBbox().left < this.getBbox().left) {
                     this.direction = this.DIRECTION_RIGHT;
                 } else {
                     this.direction = this.DIRECTION_LEFT;
                 }
 
                 if (this.noKickTimer <= 0) {
+                    this.lastKicker = player;
                     this.setIceState(EnemyIceState.ICESTATE_KICKED);
                 }
 

@@ -1,9 +1,6 @@
-export const audioSettings = {
-    sounds: true,
-    music: true,
-    soundsVolume: 1,
-    musicVolume: 1
-};
+import { GameSettings } from '../object/game_settings.js';
+
+export const audioSettings = GameSettings.audioSettings;
 
 const musicSounds = new WeakSet();
 const effectVolumes = new WeakMap();
@@ -17,7 +14,7 @@ export function registerMusic(sound) {
 }
 
 export function setAudioSetting(soundManager, key, value) {
-    audioSettings[key] = value;
+    GameSettings.setSetting(key, value, 'audioSettings');
     const music = key === 'music' || key === 'musicVolume';
     const volume = music ? getMusicVolume() : (audioSettings.sounds ? audioSettings.soundsVolume : 0);
 

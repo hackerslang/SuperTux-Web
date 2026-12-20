@@ -170,7 +170,16 @@ export class SectorScene extends Phaser.Scene {
             fontSize: '20px',
             color: '#ffffff',
             stroke: '#000000',
-            strokeThickness: 4
+            strokeThickness: 4,
+            resolution: 2,
+            padding: { x: 4, y: 4 },
+            shadow: {
+                offsetX: 2,
+                offsetY: 2,
+                color: '#000000',
+                blur: 0,
+                fill: true
+            }
         }).setOrigin(1, 0.5).setScrollFactor(0).setDepth(9999);
     }
 
@@ -2174,8 +2183,7 @@ export class SectorScene extends Phaser.Scene {
         }
 
         if (this.getKeyController().pressed('quickload')) {
-            this.quickLoad();
-            this.interruptUpdate = true;
+            this.interruptUpdate = this.quickLoad();
         }
 
         if (this.getKeyController().pressed('pause')) {
@@ -2200,11 +2208,18 @@ export class SectorScene extends Phaser.Scene {
     }
 
     quickLoad() {
-        if (!this.canSaveOrLoad) { return; }
-        
+        if (!this.canSaveOrLoad) { return false; }
+
         var session = GameSession.quickLoadGame();
+        if (session === null) {
+            var message = "No quick save";
+            var fontLoader = new FontLoader();
+            this.quickSaveGameText = fontLoader.displayTextFromAtlas({ scene: this, fontName: "SuperTuxBigColorFul", x: CANVAS_WIDTH - 30 - (message.length * 18), y: 70, text: message, fade: true, fadeFactor: 1 });
+            return false;
+        }
 
         this.scene.start("LoadGameScene", { loadSlot: "SuperTuxWeb-QuickSave", loadGameType: "loadgame" });
+        return true;
     }
 
     restartCurrentSector() {

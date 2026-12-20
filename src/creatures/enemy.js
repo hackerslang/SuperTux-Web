@@ -415,6 +415,39 @@ export class Enemy extends MovingSprite {
         return this.ignited;
     }
 
+    alignMeltingHitbox() {
+        const body = this.body;
+        const previousX = body.x;
+        const previousY = body.y;
+        const centerX = body.x + body.width / 2;
+        const bottom = body.y + body.height;
+        const oldOffsetX = body.offset.x;
+        const oldOffsetY = body.offset.y;
+
+        body.setSize(this.width, this.height, false);
+        body.setOffset(0, 0);
+        body.x = centerX - body.width / 2;
+        body.y = bottom - body.height;
+
+        const dx = body.x - previousX;
+        const dy = body.y - previousY;
+        this.x += dx + body.transform.scaleX * (oldOffsetX - body.transform.displayOriginX) + this.scaleX * this.displayOriginX;
+        this.y += dy + body.transform.scaleY * (oldOffsetY - body.transform.displayOriginY) + this.scaleY * this.displayOriginY;
+        body.prevFrame.x += dx;
+        body.prevFrame.y += dy;
+
+        const bbox = this.collisionObject.bbox;
+        bbox.left = body.x;
+        bbox.top = body.y;
+        bbox.width = body.width;
+        bbox.height = body.height;
+        const dest = this.collisionObject.dest;
+        dest.left = body.x;
+        dest.top = body.y;
+        dest.width = body.width;
+        dest.height = body.height;
+    }
+
     ignite() {
         if (!this.isFlammable() || this.isIgnited()) {
             return;
@@ -440,6 +473,7 @@ export class Enemy extends MovingSprite {
             // Melt it!
             if (this.onGround()) {
                 this.anims.play("water-splash");
+                this.alignMeltingHitbox();
                 playSoundEffect(this.scene, "splash");
                 this.setState(EnemyState.STATE_GROUND_MELTING);
             } else {
@@ -462,6 +496,7 @@ export class Enemy extends MovingSprite {
             // melt it inside!
             playSoundEffect(this.scene, "splash");
             this.anims.play(this.insideMeltingAnimationKey, true);
+            this.alignMeltingHitbox();
             this.setState(EnemyState.STATE_INSIDE_MELTING);
             //remove
         } else {
@@ -490,8 +525,7 @@ export class Enemy extends MovingSprite {
             return this.collisionEnemy(otherCreature, hit);
         }
 
-        var player = (otherCreature.isPlayer && otherCreature.getCollisionObject().getGroup() == CollisionGroup.COLGROUP_MOVING ? otherCreature : undefined);
-        console.log(player);
+        var player = (otherCreature !== undefined && otherCreature.isPlayer && otherCreature.getCollisionObject().getGroup() == CollisionGroup.COLGROUP_MOVING ? otherCreature : undefined);
         if (player !== undefined) {
             if (player.getBbox().getBottom() < (this.getCollisionObject().getBbox().top + 16)) {
                 // if (player.isStone()) {
@@ -507,10 +541,10 @@ export class Enemy extends MovingSprite {
 
             // We leave stone out of it!!
 
-            return this.collisionPlayer(this.player, hit);
+            return this.collisionPlayer(player, hit);
         }
 
-        var bullet = other !== undefined && other.parent.isBullet ? other.parent : undefined;
+        var bullet = otherCreature !== undefined && otherCreature.isBullet ? otherCreature : undefined;
 
         if (bullet !== undefined) {
             return this.collisionBullet(bullet, hit);

@@ -20,10 +20,15 @@
             },
             {
                 key: 'tux-duck',
-                caption: 'tux-duck-',
-                start: 0,
-                end: 4,
-                frameRate: 60,
+                frames: [
+                    { key: 'tux-duck-0' },
+                    { key: 'tux-duck-1' },
+                    { key: 'tux-duck-2' },
+                    { key: 'tux-duck-2' },
+                    { key: 'tux-duck-3' },
+                    { key: 'tux-duck-4' }
+                ],
+                frameRate: 30,
                 repeat: 0
             },
             {
@@ -166,6 +171,67 @@
                 end: 8,
                 frameRate: 12,
                 repeat: -1
+            },
+            {
+                key: 'tux-boost',
+                caption: 'swim-',
+                start: 0,
+                end: 8,
+                frameRate: 24,
+                repeat: -1
+            },
+            {
+                key: 'tux-swimjump',
+                caption: 'swim_jump-',
+                start: 0,
+                end: 2,
+                frameRate: 12,
+                repeat: -1
+            },
+            {
+                key: 'tux-slide',
+                caption: 'slide-',
+                start: 0,
+                end: 4,
+                frameRate: 24,
+                repeat: 0
+            },
+            {
+                key: 'tux-slidejump',
+                caption: 'slide_jump-',
+                start: 0,
+                end: 5,
+                frameRate: 24,
+                repeat: 0
+            },
+            {
+                key: 'tux-backflip',
+                caption: 'backflip-',
+                start: 0,
+                end: 5,
+                frameRate: 24,
+                repeat: 0
+            },
+            {
+                key: 'tux-buttjump',
+                caption: 'buttjump-',
+                start: 0,
+                end: 11,
+                frameRate: 24,
+                repeat: 0
+            },
+            {
+                key: 'tux-stomp',
+                frames: [{ key: 'tux-buttjump-11' }],
+                frameRate: 24
+            },
+            {
+                key: 'tux-walljump',
+                caption: 'walljump-',
+                start: 0,
+                end: 3,
+                frameRate: 24,
+                repeat: 0
             },
             {
                 key: 'tux-float',

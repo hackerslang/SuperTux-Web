@@ -34,8 +34,11 @@ export class LoadGameScene extends Phaser.Scene {
 
     loadGame() {
         var gameSession = GameSession.loadGame(this.loadSlot);
+        if (gameSession === null) {
+            throw new Error('No saved game found in slot: ' + this.loadSlot);
+        }
         var level = new Level({ levelDataKey: gameSession.levelKey, scene: this });
-        
+
         this.initLevelAndSector(level, gameSession);
     }
 
