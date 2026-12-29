@@ -47,6 +47,8 @@ import { SecretArea } from '../object/secret_area.js';
 import { Util } from '../common/util.js';
 import { TuxCamera } from '../object/ui/camera.js';
 import { Alignment, BackGround } from '../object/background.js';
+import { Gradient } from '../object/gradient.js';
+import { StrfTileset } from '../object/level/strf_tileset.js';
 import { InvisibleBlock } from '../object/blocks/invisibleblock.js';
 
 export var currentSceneKey = "";
@@ -455,6 +457,11 @@ export class SectorScene extends Phaser.Scene {
             this.setProgressBarValue(20);
 
             this.fillTilesForeground();
+            this.strfTileset = null;
+            if (StrfTileset.isUsedBy(this.sector)) {
+                this.strfTileset = new StrfTileset(this, this.sector);
+                this.strfTileset.preload();
+            }
             this.preloadTilesets();
             this.preloadTileAttributes();
             this.loadCoinTiles();
@@ -485,7 +492,8 @@ export class SectorScene extends Phaser.Scene {
         const queuedNames = new Set();
 
         for (const ts of [...sectorTilesets, ...tilemapTilesets]) {
-            if (queuedNames.has(ts.name) || this.textures.exists(ts.name)) {
+            // Tilesets without an image file are generated at runtime (tiles.strf)
+            if (!ts.value || queuedNames.has(ts.name) || this.textures.exists(ts.name)) {
                 continue;
             }
             queuedNames.add(ts.name);
@@ -561,6 +569,7 @@ export class SectorScene extends Phaser.Scene {
         this.createDarkOverlay();
         if (this.sector != null) {
             this.applyTileAttributes();
+            this.strfTileset?.create();
             this.staticObjects = [];
             this.textsToUpdate = [];
 
@@ -578,7 +587,8 @@ export class SectorScene extends Phaser.Scene {
                 this.climbableTiles = [];
             }
 
-            this.createGradientBackground();
+            // Before the backgrounds, so that they are drawn on top at equal depth
+            this.gradients = Gradient.createFromSector(this, this.sector);
             this.createBackgrounds();
             this.makeAnimations();
 
@@ -1461,36 +1471,6 @@ export class SectorScene extends Phaser.Scene {
 
             this.addBackground(backgroundObject);
         }
-    }
-
-    createGradientBackground() {
-        const gradient = this.sector.sectorData.gradient;
-        if (!gradient) {
-            return;
-        }
-
-        const key = 'gradient-' + Phaser.Utils.String.UUID();
-        const texture = this.textures.createCanvas(key, 1, 256);
-        const context = texture.getContext();
-        const fill = context.createLinearGradient(0, 0, 0, 256);
-        fill.addColorStop(0, '#' + Number(gradient.topcolor).toString(16).padStart(6, '0'));
-        fill.addColorStop(1, '#' + Number(gradient.bottomcolor).toString(16).padStart(6, '0'));
-        context.fillStyle = fill;
-        context.fillRect(0, 0, 1, 256);
-        texture.refresh();
-
-        const background = this.add.image(0, 0, key)
-            .setOrigin(0, 0)
-            .setScrollFactor(0)
-            .setDepth(Number.NEGATIVE_INFINITY);
-        const resize = size => background.setDisplaySize(size.width, size.height);
-        resize(this.scale.gameSize);
-        this.scale.on('resize', resize);
-        this.events.once('shutdown', () => {
-            this.scale.off('resize', resize);
-            background.destroy();
-            this.textures.remove(key);
-        });
     }
 
     createBackgroundObject(i, j, offsetX, offsetY, objectType) {
