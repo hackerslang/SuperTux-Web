@@ -19,8 +19,18 @@
                     "ext": "wav"
                 },
                 {
+                    "name": "jump",
+                    "value": "jump",
+                    "ext": "wav"
+                },
+                {
                     "name": "flip",
                     "value": "flip",
+                    "ext": "wav"
+                },
+                {
+                    "name": "hurt",
+                    "value": "hurt",
                     "ext": "wav"
                 },
                 {

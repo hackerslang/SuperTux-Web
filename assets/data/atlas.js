@@ -251,6 +251,37 @@
             }
         ]
     },
+    "tux-small": {
+        "image": "./assets/images/creatures/tux/small/atlas.png",
+        "json": "./assets/images/creatures/tux/small/atlas.json",
+        "animations": [
+            { key: 'tux-small-stand', frames: [{ key: 'stand-0' }] },
+            { key: 'tux-small-walk', caption: 'walk-', start: 0, end: 7, frameRate: 12 },
+            { key: 'tux-small-run', caption: 'run-', start: 0, end: 7, frameRate: 12 },
+            { key: 'tux-small-idle', caption: 'idle-', start: 0, end: 10, frameRate: 12, repeat: 0 },
+            { key: 'tux-small-scratch', caption: 'scratch-', start: 0, end: 7, frameRate: 24, repeat: 0 },
+            { key: 'tux-small-jump', caption: 'jump-', start: 0, end: 2, frameRate: 24, repeat: 0 },
+            { key: 'tux-small-fall', frames: [{ key: 'jump-2' }] },
+            { key: 'tux-small-pushback-hurt', frames: [{ key: 'jump-7' }] },
+            { key: 'tux-small-skid', frames: [{ key: 'skid-0' }] },
+            { key: 'tux-small-kick', caption: 'kick-', start: 2, end: 5, frameRate: 12, repeat: 0 },
+            { key: 'tux-small-climb', caption: 'climb-', start: 0, end: 7 },
+            { key: 'tux-small-climb-hang', frames: [{ key: 'climb-0' }] },
+            { key: 'tux-small-gameover', caption: 'gameover-', start: 0, end: 3, frameRate: 20 },
+            { key: 'tux-small-float', caption: 'swim_idle-', start: 0, end: 6 },
+            { key: 'tux-small-swim', caption: 'swim-', start: 0, end: 8, frameRate: 12 },
+            { key: 'tux-small-boost', caption: 'swim-', start: 0, end: 8, frameRate: 24 },
+            { key: 'tux-small-swimjump', caption: 'swim_jump-', start: 0, end: 2, frameRate: 12 },
+            { key: 'tux-small-slide', caption: 'slide-', start: 0, end: 4, frameRate: 24, repeat: 0 },
+            { key: 'tux-small-slidejump', caption: 'slide_jump-', start: 0, end: 5, frameRate: 24, repeat: 0 },
+            { key: 'tux-small-walljump', caption: 'walljump-', start: 0, end: 3, frameRate: 24, repeat: 0 },
+            // Growing animations are stored with the small sprites, but Tux already counts as big while they play
+            { key: 'tux-grow', caption: 'grow-', start: 0, end: 7, frameRate: 16, repeat: 0 },
+            { key: 'tux-climbgrow', caption: 'grow_climb-', start: 0, end: 7, frameRate: 16, repeat: 0 },
+            { key: 'tux-slidegrow', caption: 'grow_slide-', start: 0, end: 5, frameRate: 16, repeat: 0 },
+            { key: 'tux-swimgrow', caption: 'grow_swim-', start: 0, end: 7, frameRate: 16, repeat: 0 }
+        ]
+    },
     "ice-spikes": {
         "image": "./assets/images/objects/spikes/ice-spikes.png",
         "json": "./assets/images/objects/spikes/ice-spikes.json"

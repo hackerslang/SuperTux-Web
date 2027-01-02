@@ -415,7 +415,7 @@ export class Enemy extends MovingSprite {
         return this.ignited;
     }
 
-    alignMeltingHitbox() {
+    alignHitboxToSprite() {
         const body = this.body;
         const previousX = body.x;
         const previousY = body.y;
@@ -473,7 +473,7 @@ export class Enemy extends MovingSprite {
             // Melt it!
             if (this.onGround()) {
                 this.anims.play("water-splash");
-                this.alignMeltingHitbox();
+                this.alignHitboxToSprite();
                 playSoundEffect(this.scene, "splash");
                 this.setState(EnemyState.STATE_GROUND_MELTING);
             } else {
@@ -496,7 +496,7 @@ export class Enemy extends MovingSprite {
             // melt it inside!
             playSoundEffect(this.scene, "splash");
             this.anims.play(this.insideMeltingAnimationKey, true);
-            this.alignMeltingHitbox();
+            this.alignHitboxToSprite();
             this.setState(EnemyState.STATE_INSIDE_MELTING);
             //remove
         } else {
@@ -886,6 +886,17 @@ export class Enemy extends MovingSprite {
         // }
 
         // return false;
+    }
+
+    squish(object) {
+        if (!this.isActive()) {
+            return false;
+        }
+
+        this.anims.play(this.squishedAnim);
+        this.alignHitboxToSprite();
+        this.killSquished(object);
+        return true;
     }
 
     killSquished(object) {

@@ -3,6 +3,7 @@ import { CollisionGroup } from '../collision/collision_group.js';
 import { HitResponse } from '../collision/collision_hit.js';
 import { GAME_GRAVITY } from '../game.js';
 import { GameSession } from '../object/game_session.js';
+import { GameSettings } from '../object/game_settings.js';
 import { Level } from '../object/level/level.js';
 import { Tile, TileType } from '../object/level/tile.js';
 import { Sector } from '../object/level/sector.js';
@@ -16,10 +17,11 @@ const DEFAULT_PLAYER_GRAVITY = 1000;
 
 export var PlayerBonus = {
     BONUS_NONE: 0,
-    BONUS_FIRE: 1,
-    BONUS_ICE: 2,
-    BONUS_AIR: 3,
-    BONUS_EARTH: 4
+    BONUS_GROWUP: 1,
+    BONUS_FIRE: 2,
+    BONUS_ICE: 3,
+    BONUS_AIR: 4,
+    BONUS_EARTH: 5
 };      
 
 export var FallMode = {
@@ -84,10 +86,8 @@ export class Tux extends MovingSprite {
         
         this.previouslyHitFromBelow = false;
 
-        this.wasHurt = 0;
-        this.hurtStep = 0;
-        this.damagedToggle = false;
         this.killed = false;
+        this.growing = false;
 
         this.directionSign = 0;
 
@@ -96,7 +96,6 @@ export class Tux extends MovingSprite {
 
         this.canJump = true;
         this.duck = false;
-        this.isBigFlag = true;
         this.isOnGroundFlag = false;
         this.onIce = false;
         this.wasOnGroundForCollision = false;
@@ -148,6 +147,8 @@ export class Tux extends MovingSprite {
         this.MIN_SLIDE_ROTATING_TIME = 0.075;
 
         this.BIG_TUX_HEIGHT = 62.8;
+        this.SMALL_TUX_HEIGHT = 32;
+        this.TUX_SAFE_TIME = 1800;
         this.JUMP_EARLY_APEX_FACTOR = 3;
 
         this.MAX_SLIDE_SPEED = 700.;
@@ -246,13 +247,15 @@ export class Tux extends MovingSprite {
 
         this.on('animationcomplete', (animation, frame) => {
             this.lastAnimationCompleted = animation.key;
+
+            if (animation.key.endsWith('grow')) {
+                this.growing = false;
+            }
         });
 
         //When Tux climbs, he can hang with his arms at the climbing fence. This padding allows him to hang at the bottom of the climbing fence, while hanging
         //with his head below the fence. This is approximately the length of his hands.
         this.climbingTopPadding = 10;
-
-        this.hurtFalling = false;
 
         this.isEnemy = false;
 
@@ -267,11 +270,15 @@ export class Tux extends MovingSprite {
 
         this.canSwim = true;
 
-        this.bonus = PlayerBonus.BONUS_NONE;
+        this.bonus = config.bonus ?? PlayerBonus.BONUS_GROWUP;
+        if (GameSettings.gameplaySettings.alwaysBig && this.bonus === PlayerBonus.BONUS_NONE) {
+            this.bonus = PlayerBonus.BONUS_GROWUP;
+        }
 
         this.MAX_FIRE_BULLETS = 2;
         this.MAX_ICE_BULLETS = 2;
 
+        this.playAnimation('tux-stand');
         this.setCollisionBoxesForAnimations();
         this.body.updateFromGameObject();
         this.collisionObject.bbox = new Rect({
@@ -314,12 +321,45 @@ export class Tux extends MovingSprite {
         return this.setBonus(type, animate);
     }
 
-    setBonus(type, animate, pocket) {
+    get dying() {
+        return this.isDying;
+    }
+
+    setBonus(type, animate) {
         if (this.dying) {
             return false;
         }
 
+        if (GameSettings.gameplaySettings.alwaysBig && type === PlayerBonus.BONUS_NONE) {
+            type = PlayerBonus.BONUS_GROWUP;
+        }
+
+        if (this.bonus === PlayerBonus.BONUS_NONE && type !== PlayerBonus.BONUS_NONE) {
+            if (!this.swimming && !this.sliding && !this.adjustHeight(this.BIG_TUX_HEIGHT)) {
+                return false;
+            }
+
+            if (animate) {
+                this.growing = true;
+            }
+        }
+
+        if (type === PlayerBonus.BONUS_NONE) {
+            if (!this.adjustHeight(this.SMALL_TUX_HEIGHT)) {
+                return false;
+            }
+
+            this.growing = false;
+            this.doesButtjump = false;
+            this.resetAction = true;
+        }
+
+        if (type > PlayerBonus.BONUS_GROWUP && type !== this.bonus && !this.secondGrowupSoundTimer.started()) {
+            this.secondGrowupSoundTimer.start(500);
+        }
+
         this.bonus = type;
+        GameSession.session.bonus = type;
         return true;
     }
 
@@ -418,11 +458,15 @@ export class Tux extends MovingSprite {
     }
 
     playAnimation(key) {
-        this.anims.play(key, true);
+        this.anims.play(this.toSizedAnimationKey(key), true);
     }
 
     playAnimationOnce(key) {
-        this.anims.play(key, false);
+        this.anims.play(this.toSizedAnimationKey(key), false);
+    }
+
+    toSizedAnimationKey(key) {
+        return key.replace(/^tux-(?!small-)/, this.getAnimationPrefix());
     }
 
     gameover() {
@@ -577,7 +621,7 @@ export class Tux extends MovingSprite {
     }
 
     isBig() {
-        return this.isBigFlag;
+        return this.bonus !== PlayerBonus.BONUS_NONE;
     }
 
     collision(other, hit) {
@@ -669,8 +713,7 @@ export class Tux extends MovingSprite {
         }
 
         if (this.killed) {
-            if (this.killAt <= 0) {
-                this.setBonus(PlayerBonus.BONUS_NONE, true);
+            if (this.killAt <= 0 && !this.hasDiedBefore) {
                 this.scene.startDestroying();
                 GameSession.playerDied(this.level);
                 this.hasDiedBefore = true;
@@ -688,6 +731,10 @@ export class Tux extends MovingSprite {
 
         this.jumpButtonTimer.update(time, delta);
         this.coyoteTimer.update(time, delta);
+        this.postDamageSafetyTimer.update(time, delta);
+        this.tempSafetyTimer.update(time, delta);
+        this.invincibleTimer.update(time, delta);
+        this.secondGrowupSoundTimer.update(time, delta);
 
         if (!this.onGround()) {
             this.previouslySavedGravity = false;
@@ -987,7 +1034,7 @@ export class Tux extends MovingSprite {
         }
 
         if (this.secondGrowupSoundTimer.check()) {
-            playSoundEffect(this.scene, "grow");
+            playSoundEffect(this.scene, "upgrade");
             this.secondGrowupSoundTimer.stop();
         }
 
@@ -1011,8 +1058,7 @@ export class Tux extends MovingSprite {
         if (this.invincible) {
             this.forceUpdateSprites(this.particleSprites, time, delta);
 
-            if (this.invincibleTimer.started) {
-                this.invincibleTimer.update(time, delta);
+            if (this.invincibleTimer.started()) {
                 this.invincibleStep += delta;
 
                 var random = Math.floor(Math.random() * 3);
@@ -1053,12 +1099,6 @@ export class Tux extends MovingSprite {
             }
         }
 
-        if (this.growing) {
-            var self = this;
-            this.on('animationcomplete', (animation, frame) => {
-                self.growing = false;
-            });
-        }
 
         if (this.floorNormal.y < 0 && this.crawl && !this.stone)
         {
@@ -1178,28 +1218,6 @@ export class Tux extends MovingSprite {
         this.wasOnGroundForCollision = this.onGround();
         this.isOnGroundFlag = false;
 
-        if (this.wasHurt > 0 && !this.invincible) {
-            if (this.cannotPeformActionTimer.started()) {
-                this.cannotPeformActionTimer.update(time, delta);
-            }
-
-            this.wasHurt -= delta;
-            this.hurtStep += delta;
-
-            if (this.hurtStep > 50) {
-                this.damagedToggle = !this.damagedToggle;
-                this.hurtStep = 0;
-            }
-            
-            this.alpha = this.damagedToggle ? 0.3 : 1;
-        }
-
-        if (this.cannotPeformActionTimer.check() && (this.isClimbing || this.onGround())) {
-            this.hurtFalling = false;
-        }
-
-        this.resetHurtIfNeeded();
-
         if (this.jumping && (this.onGround())) {
             this.jumping = false;
             this.canJump = true;
@@ -1294,14 +1312,54 @@ export class Tux extends MovingSprite {
         return true;
     }
 
+    preUpdate(time, delta) {
+        const frame = this.frame;
+        super.preUpdate(time, delta);
+        // Realign before physics reads the sprite, or a new frame size would move the body.
+        if (this.frame !== frame && this.body?.enable) {
+            this.setCollisionBoxesForAnimations();
+        }
+    }
+
+    // The sprite shifts inside the hitbox between animation frames, so the camera follows the body.
+    createCameraTarget() {
+        const player = this;
+        return {
+            get x() {
+                const body = player.body;
+                return body?.enable ? body.position.x + body.width / 2 : player.x;
+            },
+            get y() {
+                // 38px above the feet is where the standing sprite's center is.
+                const body = player.body;
+                return body?.enable ? body.position.y + body.height - 38 : player.y;
+            }
+        };
+    }
+
     setCollisionBoxesForAnimations() {
-        const animation = this.getCurrentAnimationKey();
+        const animation = this.getCurrentAnimationKey()?.replace('tux-small-', 'tux-');
         const frame = this.frame.name;
+        const isSwimAnimation = ['tux-float', 'tux-swim', 'tux-swimboost', 'tux-swimjump', 'tux-swimgrow'].includes(animation);
         let hitbox = [16, 14, 32, 64];
 
-        if (this.duck && !this.crawl) {
+        if (!this.isBig()) {
+            let offsetY = 27;
+
+            if (animation === 'tux-climb' || animation === 'tux-climb-hang') {
+                offsetY = 30;
+            } else if (animation === 'tux-slide') {
+                offsetY = 28;
+            } else if (animation === 'tux-gameover') {
+                offsetY = 17;
+            } else if (isSwimAnimation) {
+                offsetY = 15;
+            }
+
+            hitbox = [(this.frame.realWidth - 32) / 2, offsetY, 32, this.SMALL_TUX_HEIGHT];
+        } else if (this.duck && !this.crawl) {
             hitbox = [16, 45, 32, 32];
-        } else if (this.crawl || animation === 'tux-crawl' || animation === 'tux-slide') {
+        } else if (this.crawl || animation === 'tux-crawl' || animation === 'tux-slide' || animation === 'tux-slidegrow') {
             hitbox = [32, 46, 64, 32];
         } else if (animation === 'tux-run') {
             hitbox = [this.direction === this.DIRECTION_LEFT ? 20 : 18, 14, 32, 64];
@@ -1311,7 +1369,7 @@ export class Tux extends MovingSprite {
             hitbox = [19, 28, 32, 32];
         } else if (animation === 'tux-buttjump' || animation === 'tux-stomp') {
             hitbox = [16, 14, 32, 46];
-        } else if (animation === 'tux-float' || animation === 'tux-swim' || animation === 'tux-swimboost' || animation === 'tux-swimjump') {
+        } else if (isSwimAnimation) {
             hitbox = [32, 15, 64, 32];
         } else if (animation === 'tux-walljump') {
             hitbox = [this.direction === this.DIRECTION_LEFT ? 8 : 24, 14, 32, 64];
@@ -1320,9 +1378,9 @@ export class Tux extends MovingSprite {
         }
 
         let [offsetX, offsetY, width, height] = hitbox;
-        if (frame === 'stand-0.png') {
+        if (this.isBig() && frame === 'stand-0.png') {
             offsetX -= this.direction === this.DIRECTION_LEFT ? 8 : 11;
-        } else if (frame === 'jump-0.png') {
+        } else if (this.isBig() && frame === 'jump-0.png') {
             offsetX -= this.direction === this.DIRECTION_LEFT ? 0 : 4;
             offsetY -= 8;
         }
@@ -1344,6 +1402,9 @@ export class Tux extends MovingSprite {
             this.y += transform.scaleY * (body.offset.y - transform.displayOriginY) - this.scaleY * (offsetY - this.displayOriginY);
             body.x = candidate.left;
             body.y = candidate.top;
+            // The sprite now matches this frame's origin, so a second call must not shift it again.
+            transform.displayOriginX = this.displayOriginX;
+            transform.displayOriginY = this.displayOriginY;
         }
         body.setSize(width, height, false);
         body.setOffset(offsetX, offsetY);
@@ -1489,13 +1550,15 @@ export class Tux extends MovingSprite {
         if (this.body.x < 0) {
             // Lock Tux to the size of the level, so that he doesn't fall off
             // the left side
-            this.body.x = 0; // half of 32
+            this.body.x = 0;
+            if (this.getVelocityX() < 0) this.setVelocityX(0);
         }
 
         if (this.body.right > Sector.getCurrentSectorWidth()) {
             // Lock Tux to the size of the level, so that he doesn't fall off
             // the right side
-            this.body.x = Sector.getCurrentSectorWidth() - this.body.width / 2;
+            this.body.x = Sector.getCurrentSectorWidth() - this.body.width;
+            if (this.getVelocityX() > 0) this.setVelocityX(0);
         }
             
         // If Tux is swimming, don't allow him to go below the sector
@@ -1505,7 +1568,7 @@ export class Tux extends MovingSprite {
 
         /* fallen out of the level? */
         if ((this.body.y > Sector.getCurrentSectorHeight()) && !this.ghostMode && !this.tempSafetyTimer.started()) {
-            this.die();
+            this.kill(true);
         }
     }
 
@@ -1514,12 +1577,6 @@ export class Tux extends MovingSprite {
         this.particleSprites[index] = null;
     }
     
-    resetHurtIfNeeded() {
-        if (this.wasHurt <= 0 || this.invincible) {
-            this.resetHurt();
-        }
-    }
-
     bounce(enemy) {
         if (!(this.getBonus() == PlayerBonus.BONUS_AIR))
             this.setVelocityY(this.keyController.hold(Control.JUMP) ? -520.0 : -300.0);
@@ -1528,6 +1585,8 @@ export class Tux extends MovingSprite {
         }
     }
 
+    // Port of SuperTux's Player::kill(). Difference: small Tux loses health
+    // instead of dying right away, and only dies once the health bar is empty.
     kill(completely) {
         if (this.dying || this.isDeactivated || this.isWinning) {
             return;
@@ -1537,47 +1596,81 @@ export class Tux extends MovingSprite {
             return;
         }
 
-        if (this.isClimbing) { }
+        this.growing = false;
+
+        if (this.isClimbing) this.letGoOfClimbing();
 
         this.setVelocityX(0);
         this.boost = 0;
 
         this.setAngle(0);
 
-        if (!completely) {
-            //play sound hurt
-            this.resetAction = true;
-
-            this.hurt();
-        } else {
-            //play sound killed
-
+        if (completely) {
             this.die();
+            return;
+        }
+
+        playSoundEffect(this.scene, "hurt");
+        this.resetAction = true;
+
+        if (this.getBonus() > PlayerBonus.BONUS_GROWUP) {
+            this.postDamageSafetyTimer.start(this.TUX_SAFE_TIME);
+            this.setBonus(PlayerBonus.BONUS_GROWUP, true);
+        } else if (this.getBonus() === PlayerBonus.BONUS_GROWUP && !GameSettings.gameplaySettings.alwaysBig) {
+            this.postDamageSafetyTimer.start(this.TUX_SAFE_TIME);
+            this.duck = false;
+            this.crawl = false;
+            this.stopBackflipping();
+            this.setBonus(PlayerBonus.BONUS_NONE, true);
+        } else {
+            this.setHealth(Math.max(0, this.health - 1));
+
+            if (this.health <= 0) {
+                this.die();
+            } else {
+                this.postDamageSafetyTimer.start(this.TUX_SAFE_TIME);
+            }
         }
     }
 
-    resetHurt() {
-        this.alpha = 1;
-        this.hurtStep = 0;
+    stopBackflipping() {
+        this.backflipping = false;
+        this.backflipDirection = 0;
     }
 
     die() {
         if (this.killed) { return; }
 
         playSoundEffect(this.scene, "tux-killed");
+
+        this.stone = false;
+        this.stopBackflipping();
         this.body.setAllowGravity(true);
-        this.scene.cameras.main.setLerp(0, 0);
-        this.scene.setHealthBar(0);
+        this.jumpEarlyApex = false;
+        this.restoreGravityY();
+        this.postDamageSafetyTimer.stop();
+        this.tempSafetyTimer.stop();
+        this.invincibleTimer.stop();
+        this.invincible = false;
+        this.setAcceleration(0, 0);
+        this.setVelocity(0, -700);
+        this.setBonus(PlayerBonus.BONUS_NONE, true);
+        this.isDying = true;
         this.killed = true;
+        this.duck = this.crawl = false;
         this.killAt = 3000;
+        this.setGroup(CollisionGroup.COLGROUP_DISABLED);
+
         this.alpha = 1;
         this.playAnimation("tux-gameover");
-        this.setVelocityX(0);
-        this.setVelocityY(-550);
-        this.setAccelerationX(0);
-        this.isDying = true;
-        this.duck = this.crawl = false;
-        this.setGroup(CollisionGroup.COLGROUP_DISABLED);
+
+        this.scene.setHealthBar(0);
+        this.scene.cameras.main.setLerp(0, 0);
+        this.scene.cameras.main.fadeOut(3000);
+
+        if (this.scene.musicSound) {
+            this.scene.tweens.add({ targets: this.scene.musicSound, volume: 0, duration: 3000 });
+        }
 
         this.scene.isFirstPlay = false;
     }
@@ -1600,7 +1693,8 @@ export class Tux extends MovingSprite {
             return;
         }
 
-        if (!this.swimming && !this.water_jump && this.getVelocityY() != 0) {
+        // A grounded Tux still carries one step of gravity, so only upward movement blocks ducking.
+        if (!this.swimming && !this.water_jump && this.getVelocityY() < 0) {
             return;
         }
             
@@ -2488,15 +2582,15 @@ export class Tux extends MovingSprite {
             this.playAnimation(animationPrefix + "pushback-hurt");
         } else if (this.growing) {
             var anim = "grow";
-            if (m_swimming || m_water_jump) {
+            if (this.swimming || this.waterJump) {
                 anim = "swimgrow";
             } else if (this.sliding) {
                 anim = "slidegrow";
-            } else if (this.climbing) {
+            } else if (this.isClimbing) {
                 anim = "climbgrow";
             }
 
-            this.playAnimation(animationPrefix + anim, true);
+            this.playAnimation(animationPrefix + anim);
         } else if (this.stone) {
             this.playAnimation("earth-stone");
         } else if (this.climbing) {
@@ -2615,9 +2709,8 @@ export class Tux extends MovingSprite {
             }
         }
 
-        if (this.visible || (this.postDamageSafetyTimer > 0 && (this.gameTime * 40) % 2)) {
-            // don't draw Tux
-        }
+        const blinkHidden = this.postDamageSafetyTimer.started() && Math.floor(time / 25) % 2 === 1;
+        this.setAlpha(blinkHidden ? 0 : 1);
 
         switch (this.getBonus()) {
             case PlayerBonus.BONUS_FIRE:
@@ -2637,11 +2730,14 @@ export class Tux extends MovingSprite {
                 break;
         }
 
+        // The animation may have changed above; realign before the next physics step reads it.
+        this.setCollisionBoxesForAnimations();
+
         // bubbles
     }
 
     getAnimationPrefix() {
-        return "tux-";
+        return this.isBig() ? "tux-" : "tux-small-";
     }
 
     flipDraw() {
@@ -2767,7 +2863,7 @@ export class Tux extends MovingSprite {
         if (this.forceDrawWalking > 0) { return; }
 
         if (!this.hasPlayedKick) {
-            this.anims.play("tux-kick", true);
+            this.playAnimation("tux-kick");
             this.hasPlayedKick = true;
         }
     }
@@ -2785,26 +2881,6 @@ export class Tux extends MovingSprite {
     bounce(enemy) {
         this.body.y = enemy.body.y - this.body.height;
         this.body.setVelocityY(-150);
-    }
-
-    hurt() {
-        if (this.killed || this.wasHurt > 0) {
-            return;
-        }
-
-        this.setVelocityX(this.direction * -1 * 300);
-        this.setVelocityY(-150);
-        this.hurtFalling = true;
-
-        this.cannotPeformActionTimer.start(1000);
-
-        this.setHealth(Math.max(0, this.health - 1));
-
-        if (this.health <= 0) {
-            this.die();
-        } else {
-            this.wasHurt = 4000;
-        }   
     }
 
     setHealth(health) {

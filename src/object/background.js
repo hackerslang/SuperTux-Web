@@ -125,9 +125,14 @@ export class BackGround {
             const fixedY = this.parallaxSpeed.y === 0;
             const viewWidth = camera.width / camera.zoomX;
             const viewHeight = camera.height / camera.zoomY;
+            // Parallax is applied through the sprites' scroll factor. The camera only follows
+            // the player at render time, so positions must not depend on the current scroll.
+            // The view (in sprite coordinates) is only used to decide which tiles to draw.
             const view = {
-                x: fixedX ? (camera.width - viewWidth) / 2 : camera.worldView.x,
-                y: fixedY ? (camera.height - viewHeight) / 2 : camera.worldView.y,
+                x: fixedX ? (camera.width - viewWidth) / 2
+                    : camera.worldView.x - camera.scrollX * (1 - this.parallaxSpeed.x),
+                y: fixedY ? (camera.height - viewHeight) / 2
+                    : camera.worldView.y - camera.scrollY * (1 - this.parallaxSpeed.y),
                 width: viewWidth,
                 height: viewHeight
             };
@@ -139,10 +144,11 @@ export class BackGround {
             const areaWidth = view.width + ((this.sector?.sectorWidth ?? view.width) - view.width) * this.parallaxSpeed.x;
             const areaHeight = view.height + ((this.sector?.sectorHeight ?? view.height) - view.height) * this.parallaxSpeed.y;
             const position = this.position ?? { x: areaWidth / 2, y: areaHeight / 2 };
-            const x = position.x + (fixedX ? 0 : camera.scrollX * (1 - this.parallaxSpeed.x)) + this.scrollOffset;
-            const y = position.y + (fixedY ? 0 : camera.scrollY * (1 - this.parallaxSpeed.y));
+            const x = position.x + this.scrollOffset;
+            const y = position.y;
 
-            const draw = (key, left, top, displayWidth, displayHeight) => {
+            const draw = (key, left, top, displayWidth, displayHeight,
+                scrollX = this.parallaxSpeed.x, scrollY = this.parallaxSpeed.y) => {
                 let sprite = this.sprites[used];
                 if (!sprite || sprite.isDestroyed || !sprite.scene) {
                     sprite = this.scene.add.sprite(left, top, key).setOrigin(0, 0);
@@ -151,21 +157,25 @@ export class BackGround {
                     }
                     this.sprites[used] = sprite;
                 }
-                sprite.setScrollFactor(fixedX ? 0 : 1, fixedY ? 0 : 1);
+                sprite.setScrollFactor(scrollX, scrollY);
                 sprite.setTexture(key).setPosition(left, top).setDisplaySize(displayWidth, displayHeight)
                     .setDepth(this.depth).setTint(this.color).setBlendMode(this.blend).setVisible(true);
                 used++;
             }
 
             if (this.fill) {
-                draw(this.image, view.x, view.y, view.width, view.height);
+                draw(this.image, (camera.width - viewWidth) / 2, (camera.height - viewHeight) / 2,
+                    view.width, view.height, 0, 0);
             } else if (width > 0 && height > 0) {
                 const left = x - width / 2;
                 const top = y - height / 2;
-                const firstX = Math.floor((view.x - left) / width);
-                const lastX = Math.ceil((view.right - left) / width);
-                const firstY = Math.floor((view.y - top) / height);
-                const lastY = Math.ceil((view.bottom - top) / height);
+                // One spare tile on scrolling axes covers camera movement before rendering.
+                const marginX = fixedX ? 0 : 1;
+                const marginY = fixedY ? 0 : 1;
+                const firstX = Math.floor((view.x - left) / width) - marginX;
+                const lastX = Math.ceil((view.right - left) / width) + marginX;
+                const firstY = Math.floor((view.y - top) / height) - marginY;
+                const lastY = Math.ceil((view.bottom - top) / height) + marginY;
 
                 if (this.alignment === Alignment.LEFT_ALIGNMENT || this.alignment === Alignment.RIGHT_ALIGNMENT) {
                     const alignedX = this.alignment === Alignment.LEFT_ALIGNMENT ? x - areaWidth / 2 : x + areaWidth / 2 - width;

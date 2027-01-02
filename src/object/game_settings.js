@@ -13,6 +13,10 @@ export class GameSettings
     static videoSettings = {
         fullScreen: false
     };
+    // Not saved with the other settings, so editing the value here always takes effect
+    static gameplaySettings = {
+        alwaysBig: true // Tux never shrinks; hits cost health instead
+    };
 
     static initialize(config = {}) {
         Object.assign(GameSettings.audioSettings, {

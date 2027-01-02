@@ -599,7 +599,7 @@ class CastleLevel  extends Level {
         this.scene.physics.world.enable(this.player);
         this.scene.physics.world.setBoundsCollision(true, true, true, true);
         this.scene.cameras.main.setBounds(0, 0, this.level[0].length * 32, this.level.length * 32); 
-        this.scene.cameras.main.startFollow(this.player, true);
+        this.scene.cameras.main.startFollow(this.player.createCameraTarget(), true);
     }
 
     parseLevelEndLayer() {

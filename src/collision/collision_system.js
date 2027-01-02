@@ -310,7 +310,20 @@ export class CollisionSystem {
 
         if ((otherObject == null || this.isNotUniSolid(otherObject))
             && (movingObject == null || this.isNotUniSolid(movingObject))) {
-            if (Math.abs(objectMovement.y) > Math.abs(objectMovement.x)) {
+            const bottom = movingObjectRect.getBottom();
+            const overlapsHorizontally = movingObjectRect.getRight() > otherObjectRect.left
+                && movingObjectRect.left < otherObjectRect.getRight();
+            const approachingTop = objectMovement.y >= 0
+                && bottom - objectMovement.y <= otherObjectRect.top + EPSILON_COLLISION
+                && bottom >= otherObjectRect.top - EPSILON_COLLISION;
+
+            if (approachingTop && overlapsHorizontally) {
+                constraints.constrainBottom(grownOtherObjectRect.top);
+                constraints.hit.bottom = true;
+                shiftout = true;
+            } else if (approachingTop && bottom <= otherObjectRect.top && !overlapsHorizontally) {
+                return constraints;
+            } else if (Math.abs(objectMovement.y) > Math.abs(objectMovement.x)) {
                 if (ileft < SHIFT_DELTA) {
                     constraints.constrainRight(grownOtherObjectRect.left);
                     constraints.hit.right = true;

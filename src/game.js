@@ -32,8 +32,9 @@ export const GlobalGameConfig = {
         default: 'arcade',
         arcade: {
             gravity: { y: GAME_GRAVITY }, //600
-            debug: false
-            //,fixedStep: false
+            debug: false,
+            // Step once per rendered frame; a fixed 60 Hz step stutters on other refresh rates.
+            fixedStep: false
         }
     },
     scene: [

@@ -395,8 +395,10 @@ export class SectorScene extends Phaser.Scene {
     }
 
     loadTexturesLeanTux() {
-        if (!this.textures.exists('tux')) {
-            this.atlasLoader.loadAtlasFromData('tux');
+        for (const key of ['tux', 'tux-small']) {
+            if (!this.textures.exists(key)) {
+                this.atlasLoader.loadAtlasFromData(key);
+            }
         }
     }
 
@@ -846,6 +848,7 @@ export class SectorScene extends Phaser.Scene {
             x: playerPositionX,
             y: playerPositionY,
             health: GameSession.session.sectorKey == this.sector.sectorData.key ? GameSession.session.health : 3,
+            bonus: GameSession.session.bonus,
             level: Level.getCurrentLevel()
         });
 
@@ -1640,7 +1643,7 @@ export class SectorScene extends Phaser.Scene {
 
     initCamera() {
         this.cameras.main.setBounds(0, 0, this.sector.sectorData.tilemaps[0].data[0].length * 32, (this.sector.sectorData.tilemaps[0].data.length - 3) * 32);
-        this.cameras.main.startFollow(this.player, true);
+        this.cameras.main.startFollow(this.player.createCameraTarget(), true);
         this.cameras.main.roundPixels = true;
 
         this.tuxCamera = new TuxCamera({ camera: this.cameras.main, player: this.player });
@@ -1798,7 +1801,9 @@ export class SectorScene extends Phaser.Scene {
     }
 
     isFreeOfMovingStatics(rect, ignoreObject, ignoreUnisolid) {
-        return this.collisionSystem.isFreeOfMovingStatics(rect, ignoreObject, ignoreUnisolid);
+        return this.collisionSystem.isFreeOfMovingStatics(rect,
+            ignoreObject ? ignoreObject.getCollisionObject() : null,
+            ignoreUnisolid);
     }
 
     static loadedAnimations = [];
@@ -2130,7 +2135,6 @@ export class SectorScene extends Phaser.Scene {
         this.forceUpdateSprites(this.blocks, time, delta);
         this.forceUpdateSprites(this.powerUps, time, delta);
         this.forceUpdateSprites(this.bullets, time, delta);
-        this.forceUpdateSprites(this.backgrounds, time, delta);
 
         this.collisionSystem.update(time, delta);
         for (const secretArea of this.secretAreas) {

@@ -3,8 +3,8 @@ import { GAME_GRAVITY } from '../game.js';
 import { HitResponse } from "../collision/collision_hit.js";
 
 export var BonusType = {
-    BONUS_FIRE: 1,
-    BONUS_ICE: 2
+    BONUS_FIRE: 2,
+    BONUS_ICE: 3
 };
 
 export class Bullet extends MovingSprite {

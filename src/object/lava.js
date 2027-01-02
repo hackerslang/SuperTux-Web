@@ -28,7 +28,7 @@
         var playerHeight = this.player.height;
 
         if (playerX >= this.x && playerX <= this.x + this.hitWidth && playerY >= this.y - playerHeight && playerY <= this.y) {
-            this.player.die();
+            this.player.kill(true);
         }
     }
 }

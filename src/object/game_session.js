@@ -15,6 +15,7 @@ export class GameSession {
         GameSession.session.totalCoins = 0;
         GameSession.session.totalScore = 0;
         GameSession.session.health = 3;
+        delete GameSession.session.bonus; // a new game starts with big Tux
         GameSession.session.levelName = "";
         GameSession.session.sectorKey = "";
         GameSession.session.playerPosition = {};
@@ -120,6 +121,7 @@ export class GameSession {
         GameSession.session.playerVelocity = null;
         GameSession.enemiesPositions = null;
         GameSession.session.health = 3;
+        GameSession.session.bonus = 0; // PlayerBonus.BONUS_NONE, respawn small
     }
 
     //We store current game stats inside the GameSession.session, because:

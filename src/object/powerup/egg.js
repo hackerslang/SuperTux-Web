@@ -1,6 +1,7 @@
 ﻿import { MovingSprite } from "../moving_object.js";
 import { CollisionGroup } from "../../collision/collision_group.js";
 import { PowerUp } from "./powerup.js";
+import { PlayerBonus } from "../../creatures/player.js";
 
 export class EggPowerUp extends PowerUp {
     constructor(config) {
@@ -47,6 +48,7 @@ export class EggPowerUp extends PowerUp {
 
     collect() {
         if (this.incollectableForTimer <= 0) {
+            this.player.addBonus(PlayerBonus.BONUS_GROWUP, true);
             this.player.addHealth(1);
             this.isScheduledForRemoval = true;
         }

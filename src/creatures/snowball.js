@@ -45,9 +45,6 @@ export class SnowBall extends WalkingEnemy {
         if (this.frozen)
             return super.collisionSquished(object);
 
-        this.anims.play(this.squishedAnim);
-        this.killSquished(object);
-
-        return true;
+        return this.squish(object);
     }
 }

@@ -1,4 +1,4 @@
-import { Enemy } from './enemy.js';
+import { Enemy, EnemyState } from './enemy.js';
 import { Particle } from '../object/particles/sparkle.js';
 
 export class FlyingSnowBall extends Enemy {
@@ -40,10 +40,21 @@ export class FlyingSnowBall extends Enemy {
         this.puffTimer = Math.floor(Math.random() * (this.PUFF_INTERVAL_MAX - this.PUFF_INTERVAL_MIN));
     }
 
+    collisionSquished(object) {
+        if (this.frozen)
+            return super.collisionSquished(object);
+
+        if (!this.squish(object))
+            return false;
+
+        this.body.setAllowGravity(true);
+        return true;
+    }
+
     update(time, delta) {
         super.update(time, delta);
 
-        if (this.killed) { return; }
+        if (this.killed || this.state == EnemyState.STATE_SQUISHED) { return; }
 
         if (this.puffTimer > 0) {
             this.puffTimer -= delta;

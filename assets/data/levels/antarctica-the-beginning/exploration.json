@@ -1,6 +1,6 @@
 ﻿{
-  "key": "exploration",
-  "name": "exploration",
+  "key": "main",
+  "name": "main",
   "music": { "file": "music-antarctica", "loop": true },
   "tilesets": [
     {
@@ -43300,7 +43300,7 @@
           227
         ]
       ],
-      "solid": false,
+      "solid": true,
       "depth": 4,
       "name": "tiles-2"
     }
